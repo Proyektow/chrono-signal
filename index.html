@@ -7,13 +7,15 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>CHRONO-07 // Transceptor de Anomalías</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
   <link rel="manifest" href="./manifest.json">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 
   <div class="device-frame">
-    <!-- Cabecera de Hardware -->
+    <!-- Cabecera -->
     <header class="top-bar">
       <div class="brand">
         <span class="status-led" id="statusLed"></span>
@@ -23,30 +25,31 @@
         </div>
       </div>
       <div class="hardware-toggles">
-        <button class="toggle-chip" id="btnGyro" type="button">GIRO: OFF</button>
-        <button class="toggle-chip amber" id="btnMic" type="button">MIC: OFF</button>
-        <button class="toggle-chip active" id="btnAudio" type="button">AUDIO</button>
+        <button class="toggle-chip" id="btnGyro" type="button">GIRO</button>
+        <button class="toggle-chip amber" id="btnMic" type="button">MIC</button>
+        <button class="toggle-chip active" id="btnAudio" type="button">SFX</button>
+        <button class="toggle-chip" id="btnShop" type="button">TALLER</button>
         <button class="toggle-chip" id="btnTapes" type="button">CINTAS</button>
       </div>
     </header>
 
-    <!-- Barras de Telemetría -->
+    <!-- Telemetría -->
     <section class="telemetry-grid">
       <div class="metric-box">
         <div class="metric-head"><span>NÚCLEO</span><strong id="valStability">100%</strong></div>
         <div class="progress-rail"><div class="progress-fill green" id="barStability"></div></div>
       </div>
       <div class="metric-box">
-        <div class="metric-head"><span>DESCODIFICACIÓN</span><strong id="valSync">0%</strong></div>
+        <div class="metric-head"><span>DECOD.</span><strong id="valSync">0%</strong></div>
         <div class="progress-rail"><div class="progress-fill amber" id="barSync" style="width: 0%"></div></div>
       </div>
       <div class="metric-box">
-        <div class="metric-head"><span>SATURACIÓN</span><strong id="valNoise">0%</strong></div>
+        <div class="metric-head"><span>RUIDO</span><strong id="valNoise">0%</strong></div>
         <div class="progress-rail"><div class="progress-fill red" id="barNoise" style="width: 0%"></div></div>
       </div>
     </section>
 
-    <!-- Pantalla Osciloscopio -->
+    <!-- Visor Osciloscopio -->
     <main class="crt-viewport">
       <canvas id="scopeCanvas"></canvas>
       <div class="crt-grid-overlay"></div>
@@ -55,36 +58,42 @@
         <span id="hudFreq">100.0 MHz</span>
       </div>
       <div class="alert-banner" id="stealthBanner">
-        PRESENCIA DETECTADA — MANTÉN PULSADO «SILENCIAR» O GUARDA SILENCIO
+        PRESENCIA CERCANA — MANTÉN «SILENCIAR» O GUARDA SILENCIO
       </div>
     </main>
 
-    <!-- Terminal Narrativa -->
+    <!-- Consola Narrativa -->
     <section class="terminal-panel">
       <div class="terminal-meta">
         <span id="logSource">SISTEMA EN ESPERA</span>
-        <span id="logMode">STANDBY</span>
+        <span id="logMode">0 CR</span>
       </div>
       <div class="terminal-body" id="logText">
-        Inicia una sesión para abrir el canal de escucha del Sector 07.
+        Inicia una guardia para abrir el receptor del Sector 07.
       </div>
       <div class="decision-stack" id="choiceGroup"></div>
     </section>
 
-    <!-- Panel de Control Táctil -->
+    <!-- Panel de Controles -->
     <footer class="control-deck">
+      <div class="band-row" id="bandGroup">
+        <button class="band-btn active" data-band="0" type="button">BANDA A</button>
+        <button class="band-btn" data-band="1" type="button">BANDA B</button>
+        <button class="band-btn" data-band="2" type="button">BANDA C</button>
+      </div>
+
       <div class="dial-section">
         <div class="dial-header">
-          <span>SINTONIZADOR DE FASE</span>
-          <span class="signal-badge" id="signalQuality">SEÑAL DÉBIL</span>
+          <span>DIAL DE FASE</span>
+          <span class="signal-badge" id="signalQuality">SIN SEÑAL</span>
         </div>
         <input type="range" min="800" max="1200" value="1000" step="1" class="tuner-range" id="freqSlider">
       </div>
 
       <div class="button-row">
         <button class="tactile-btn primary" id="btnLock" type="button">FIJAR PULSO</button>
-        <button class="tactile-btn warn" id="btnSuppress" type="button">SILENCIAR [MANTENER]</button>
-        <button class="tactile-btn" id="btnPulse" type="button">PURGAR RUIDO</button>
+        <button class="tactile-btn warn" id="btnSuppress" type="button">SILENCIAR</button>
+        <button class="tactile-btn" id="btnPulse" type="button">PURGAR</button>
       </div>
     </footer>
   </div>
@@ -92,25 +101,37 @@
   <!-- Pantalla de Inicio -->
   <div class="overlay-screen" id="startModal">
     <div class="overlay-card">
-      <div class="badge-tag">ESTACIÓN DE ESCUCHA 07 // FALLA DE OORT</div>
-      <h2 class="overlay-title">CHRONO-SIGNAL</h2>
+      <div class="badge-tag">ESTACIÓN SUBTERRÁNEA 07 // FALLA DE OORT</div>
+      <h2 class="overlay-title">CHRONO-07</h2>
       <p class="overlay-copy">
-        Eres el único operador de guardia en una estación subterránea aislada. A las 03:14 AM, los receptores comienzan a captar transmisiones de radio procedentes de esta misma sala, emitidas 72 horas en el futuro.
+        3 noches de guardia. 12 transmisiones anómalas procedentes de tu propia estación 72 horas en el futuro. Sobrevive al turno, mejora tu hardware y decide qué hacer con la brecha.
       </p>
       <div class="manual-box">
-        <p><strong>1. Sintoniza:</strong> Desliza el dial (o activa <em>GIRO</em> para inclinar el móvil) hasta alinear tu onda ámbar con la onda verde. El pitido guía te avisará cuando estés cerca.</p>
-        <p><strong>2. Sobrevive al rastreo:</strong> Cuando salte la alarma roja, mantén pulsado <em>SILENCIAR</em> (o guarda silencio real si activas <em>MIC</em>) hasta que la entidad se aleje.</p>
-        <p><strong>3. Purga:</strong> Usa <em>PURGAR RUIDO</em> si la saturación supera el 70%.</p>
+        <p><strong>1. Banda y Dial:</strong> Selecciona la banda correcta (A, B o C) y desliza el dial hasta superponer tu onda naranja con la verde.</p>
+        <p><strong>2. Silencio:</strong> Cuando salte la alerta roja, mantén pulsado <em>SILENCIAR</em> (o guarda silencio real con <em>MIC</em>).</p>
+        <p><strong>3. Taller:</strong> Gana Créditos (CR) en cada acto para mejorar los módulos de la consola.</p>
       </div>
-      <button class="tactile-btn primary full" id="btnStartStory" type="button">INICIAR CAMPAÑA (5 ACTOS)</button>
+      <button class="tactile-btn primary full hidden" id="btnContinueStory" type="button">CONTINUAR GUARDIA</button>
+      <button class="tactile-btn primary full" id="btnStartStory" type="button">NUEVA CAMPAÑA (12 ACTOS)</button>
       <button class="tactile-btn full" id="btnStartEndless" type="button">GUARDIA INFINITA (RÉCORD: <span id="bestEndless">0</span>)</button>
+    </div>
+  </div>
+
+  <!-- Taller de Mejoras -->
+  <div class="overlay-screen hidden" id="shopModal">
+    <div class="overlay-card">
+      <div class="badge-tag">MANTENIMIENTO DE HARDWARE</div>
+      <h2 class="overlay-title">TALLER // <span id="shopCredits">0</span> CR</h2>
+      <p class="overlay-copy">Las mejoras se conservan entre actos y en Guardia Infinita.</p>
+      <div class="tapes-container" id="shopList"></div>
+      <button class="tactile-btn primary full" id="btnCloseShop" type="button">VOLVER AL TRANSCEPTOR</button>
     </div>
   </div>
 
   <!-- Archivo de Cintas -->
   <div class="overlay-screen hidden" id="tapesModal">
     <div class="overlay-card">
-      <div class="badge-tag">MEMORIA MAGNETOFÓNICA LOCAL</div>
+      <div class="badge-tag">ARCHIVO MAGNETOFÓNICO LOCAL</div>
       <h2 class="overlay-title">CINTAS RECUPERADAS</h2>
       <div class="tapes-container" id="tapesList"></div>
       <button class="tactile-btn primary full" id="btnCloseTapes" type="button">VOLVER AL TRANSCEPTOR</button>
