@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0e11">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>CHRONO-07 // Transceptor de Anomalías</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+  <div class="device-frame">
+    <!-- Cabecera de Hardware -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="status-led" id="statusLed"></span>
+        <div>
+          <h1 class="brand-name">CHRONO-07</h1>
+          <span class="brand-sub" id="hudAct">ENLACE INACTIVO</span>
+        </div>
+      </div>
+      <div class="hardware-toggles">
+        <button class="toggle-chip" id="btnGyro" type="button">GIRO: OFF</button>
+        <button class="toggle-chip amber" id="btnMic" type="button">MIC: OFF</button>
+        <button class="toggle-chip active" id="btnAudio" type="button">AUDIO</button>
+        <button class="toggle-chip" id="btnTapes" type="button">CINTAS</button>
+      </div>
+    </header>
+
+    <!-- Barras de Telemetría -->
+    <section class="telemetry-grid">
+      <div class="metric-box">
+        <div class="metric-head"><span>NÚCLEO</span><strong id="valStability">100%</strong></div>
+        <div class="progress-rail"><div class="progress-fill green" id="barStability"></div></div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-head"><span>DESCODIFICACIÓN</span><strong id="valSync">0%</strong></div>
+        <div class="progress-rail"><div class="progress-fill amber" id="barSync" style="width: 0%"></div></div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-head"><span>SATURACIÓN</span><strong id="valNoise">0%</strong></div>
+        <div class="progress-rail"><div class="progress-fill red" id="barNoise" style="width: 0%"></div></div>
+      </div>
+    </section>
+
+    <!-- Pantalla Osciloscopio -->
+    <main class="crt-viewport">
+      <canvas id="scopeCanvas"></canvas>
+      <div class="crt-grid-overlay"></div>
+      <div class="crt-top-readout">
+        <span id="hudDirection">RASTREANDO PORTADORA...</span>
+        <span id="hudFreq">100.0 MHz</span>
+      </div>
+      <div class="alert-banner" id="stealthBanner">
+        PRESENCIA DETECTADA — MANTÉN PULSADO «SILENCIAR» O GUARDA SILENCIO
+      </div>
+    </main>
+
+    <!-- Terminal Narrativa -->
+    <section class="terminal-panel">
+      <div class="terminal-meta">
+        <span id="logSource">SISTEMA EN ESPERA</span>
+        <span id="logMode">STANDBY</span>
+      </div>
+      <div class="terminal-body" id="logText">
+        Inicia una sesión para abrir el canal de escucha del Sector 07.
+      </div>
+      <div class="decision-stack" id="choiceGroup"></div>
+    </section>
+
+    <!-- Panel de Control Táctil -->
+    <footer class="control-deck">
+      <div class="dial-section">
+        <div class="dial-header">
+          <span>SINTONIZADOR DE FASE</span>
+          <span class="signal-badge" id="signalQuality">SEÑAL DÉBIL</span>
+        </div>
+        <input type="range" min="800" max="1200" value="1000" step="1" class="tuner-range" id="freqSlider">
+      </div>
+
+      <div class="button-row">
+        <button class="tactile-btn primary" id="btnLock" type="button">FIJAR PULSO</button>
+        <button class="tactile-btn warn" id="btnSuppress" type="button">SILENCIAR [MANTENER]</button>
+        <button class="tactile-btn" id="btnPulse" type="button">PURGAR RUIDO</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Pantalla de Inicio -->
+  <div class="overlay-screen" id="startModal">
+    <div class="overlay-card">
+      <div class="badge-tag">ESTACIÓN DE ESCUCHA 07 // FALLA DE OORT</div>
+      <h2 class="overlay-title">CHRONO-SIGNAL</h2>
+      <p class="overlay-copy">
+        Eres el único operador de guardia en una estación subterránea aislada. A las 03:14 AM, los receptores comienzan a captar transmisiones de radio procedentes de esta misma sala, emitidas 72 horas en el futuro.
+      </p>
+      <div class="manual-box">
+        <p><strong>1. Sintoniza:</strong> Desliza el dial (o activa <em>GIRO</em> para inclinar el móvil) hasta alinear tu onda ámbar con la onda verde. El pitido guía te avisará cuando estés cerca.</p>
+        <p><strong>2. Sobrevive al rastreo:</strong> Cuando salte la alarma roja, mantén pulsado <em>SILENCIAR</em> (o guarda silencio real si activas <em>MIC</em>) hasta que la entidad se aleje.</p>
+        <p><strong>3. Purga:</strong> Usa <em>PURGAR RUIDO</em> si la saturación supera el 70%.</p>
+      </div>
+      <button class="tactile-btn primary full" id="btnStartStory" type="button">INICIAR CAMPAÑA (5 ACTOS)</button>
+      <button class="tactile-btn full" id="btnStartEndless" type="button">GUARDIA INFINITA (RÉCORD: <span id="bestEndless">0</span>)</button>
+    </div>
+  </div>
+
+  <!-- Archivo de Cintas -->
+  <div class="overlay-screen hidden" id="tapesModal">
+    <div class="overlay-card">
+      <div class="badge-tag">MEMORIA MAGNETOFÓNICA LOCAL</div>
+      <h2 class="overlay-title">CINTAS RECUPERADAS</h2>
+      <div class="tapes-container" id="tapesList"></div>
+      <button class="tactile-btn primary full" id="btnCloseTapes" type="button">VOLVER AL TRANSCEPTOR</button>
+    </div>
+  </div>
+
+  <script src="./game.js"></script>
+</body>
+</html>
