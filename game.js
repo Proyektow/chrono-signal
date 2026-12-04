@@ -1,10 +1,5 @@
-document.addEventListener('DOMContentLoaded', () => {
-  /* =========================================================================
-     0. UTILIDADES SEGURAS (STORAGE Y SERVICE WORKER)
-     ========================================================================= */
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
+(function () {
+  'use strict';
 
   function safeRead(key, fallback) {
     try {
@@ -28,7 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* =========================================================================
-     1. MOTOR DE AUDIO ANALÓGICO (BLINDADO CONTRA ERRORES DE NAVEGADOR)
+     1. MOTOR DE AUDIO ANALÓGICO
      ========================================================================= */
   class SoundEngine {
     constructor() {
@@ -36,7 +31,6 @@ document.addEventListener('DOMContentLoaded', () => {
       this.enabled = true;
       this.lastSonar = 0;
     }
-
     unlock() {
       try {
         if (!this.ctx) {
@@ -44,12 +38,9 @@ document.addEventListener('DOMContentLoaded', () => {
           if (!Ctx) return;
           this.ctx = new Ctx();
         }
-        if (this.ctx.state === 'suspended') {
-          this.ctx.resume().catch(() => {});
-        }
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       } catch (_) {}
     }
-
     tone(freq, type, duration, vol) {
       if (!this.enabled) return;
       try {
@@ -68,7 +59,6 @@ document.addEventListener('DOMContentLoaded', () => {
         osc.stop(now + duration);
       } catch (_) {}
     }
-
     click() { this.tone(660, 'triangle', 0.04, 0.06); }
     lock() {
       this.tone(523.25, 'sine', 0.1, 0.11);
@@ -110,13 +100,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const sfx = new SoundEngine();
 
   /* =========================================================================
-     2. CAMPAÑA EXTENDIDA: 12 ACTOS EN 3 NOCHES + 12 CINTAS
+     2. CAMPAÑA DE 12 ACTOS (3 NOCHES)
      ========================================================================= */
   const CAMPAIGN = [
-    // --- NOCHE 1: LA FALLA DE OORT ---
     {
-      act: "NOCHE 1 · ACTO 01",
-      source: "CANAL A — PORTADORA FANTASMA",
+      act: "NOCHE 1 · ACTO 01", source: "CANAL A — PORTADORA FANTASMA",
       text: "03:14 AM. El receptor norte despierta solo. Entre la escarcha magnética aparece tu propio indicativo de operador, pero con fecha de dentro de 72 horas.",
       band: 0, targetFreq: 890, drift: 0.10, entityPeriod: 15000, reward: 25,
       tapeId: "T01", tapeTitle: "CINTA #01 — Registro de Turno (Día +3)",
@@ -127,8 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ]
     },
     {
-      act: "NOCHE 1 · ACTO 02",
-      source: "SENSOR SÍSMICO — PUERTA B",
+      act: "NOCHE 1 · ACTO 02", source: "SENSOR SÍSMICO — PUERTA B",
       text: "Algo se desplaza por el pasillo exterior. Los sensores ópticos no muestran nada, pero cualquier vibración en la consola hace temblar los cerrojos.",
       band: 0, targetFreq: 1105, drift: 0.22, entityPeriod: 11000, reward: 30,
       tapeId: "T02", tapeTitle: "CINTA #02 — Protocolo de Silencio",
@@ -139,8 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ]
     },
     {
-      act: "NOCHE 1 · ACTO 03",
-      source: "BANDA B — INTERFERENCIA SOLAR",
+      act: "NOCHE 1 · ACTO 03", source: "BANDA B — INTERFERENCIA SOLAR",
       text: "La portadora acaba de saltar de banda. Pulsa BANDA B en el panel para localizar la onda antes de que el ruido sature el visor.",
       band: 1, targetFreq: 950, drift: 0.30, entityPeriod: 10500, reward: 35,
       tapeId: "T03", tapeTitle: "CINTA #03 — Nota bajo el Chasis",
@@ -151,8 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ]
     },
     {
-      act: "NOCHE 1 · ACTO 04",
-      source: "RELEVO FALLIDO — 05:50 AM",
+      act: "NOCHE 1 · ACTO 04", source: "RELEVO FALLIDO — 05:50 AM",
       text: "El ascensor de relevo no responde. Una voz metálica pide permiso para enlazar desde la Estación Gemela 08, clausurada hace cuatro años.",
       band: 1, targetFreq: 1140, drift: 0.38, entityPeriod: 9500, reward: 40,
       tapeId: "T04", tapeTitle: "CINTA #04 — Fin de la Primera Noche",
@@ -162,11 +147,8 @@ document.addEventListener('DOMContentLoaded', () => {
         { label: "Aislar la antena exterior (+12% Núcleo)", stability: 12, karma: -1, cr: 5, outcome: "Antena aislada. Recibes la segunda noche con energía de sobra." }
       ]
     },
-
-    // --- NOCHE 2: ECOS DE LA ESTACIÓN GEMELA ---
     {
-      act: "NOCHE 2 · ACTO 05",
-      source: "BANDA C — ESTACIÓN 08",
+      act: "NOCHE 2 · ACTO 05", source: "BANDA C — ESTACIÓN 08",
       text: "Segunda noche. La temperatura de la sala ha bajado a 6 °C. Un técnico llamado Marcos emite en BANDA C pidiendo sincronización urgente.",
       band: 2, targetFreq: 865, drift: 0.44, entityPeriod: 9200, reward: 45,
       tapeId: "T05", tapeTitle: "CINTA #05 — Marcos (Estación 08)",
@@ -177,8 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ]
     },
     {
-      act: "NOCHE 2 · ACTO 06",
-      source: "ANOMALÍA DE FASE — BANDA A",
+      act: "NOCHE 2 · ACTO 06", source: "ANOMALÍA DE FASE — BANDA A",
       text: "Las agujas del tablero giran al revés. La señal ha regresado a BANDA A y oscila más rápido que ayer.",
       band: 0, targetFreq: 1040, drift: 0.52, entityPeriod: 8600, reward: 50,
       tapeId: "T06", tapeTitle: "CINTA #06 — Expediente Oort-1998",
@@ -189,8 +170,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ]
     },
     {
-      act: "NOCHE 2 · ACTO 07",
-      source: "ALERTA ACÚSTICA — BANDA C",
+      act: "NOCHE 2 · ACTO 07", source: "ALERTA ACÚSTICA — BANDA C",
       text: "Dos presencias recorren simultáneamente el túnel de ventilación. Sintoniza en BANDA C sin descuidar el botón de silencio.",
       band: 2, targetFreq: 1160, drift: 0.58, entityPeriod: 7800, reward: 55,
       tapeId: "T07", tapeTitle: "CINTA #07 — Grabación Ambiental #19",
@@ -201,8 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ]
     },
     {
-      act: "NOCHE 2 · ACTO 08",
-      source: "COLAPSO PARCIAL — BANDA B",
+      act: "NOCHE 2 · ACTO 08", source: "COLAPSO PARCIAL — BANDA B",
       text: "El generador diésel tose y se apaga durante dos segundos. Al volver la luz, el reloj marca las 03:14 AM por tercera vez.",
       band: 1, targetFreq: 840, drift: 0.65, entityPeriod: 7500, reward: 60,
       tapeId: "T08", tapeTitle: "CINTA #08 — Cierre de la Segunda Noche",
@@ -212,11 +191,8 @@ document.addEventListener('DOMContentLoaded', () => {
         { label: "Armar secuencia de desconexión total (+15% Núcleo)", stability: 15, karma: -1, cr: 10, outcome: "Protocolo de sellado listo para la noche final." }
       ]
     },
-
-    // --- NOCHE 3: HORIZONTE CERO ---
     {
-      act: "NOCHE 3 · ACTO 09",
-      source: "BANDA A — CONVERGENCIA",
+      act: "NOCHE 3 · ACTO 09", source: "BANDA A — CONVERGENCIA",
       text: "Tercera y última noche. Las paredes zumban en una nota grave constante. Tu consola muestra ecos de todas las decisiones tomadas.",
       band: 0, targetFreq: 1125, drift: 0.72, entityPeriod: 7200, reward: 65,
       tapeId: "T09", tapeTitle: "CINTA #09 — Telemetría del Núcleo",
@@ -227,8 +203,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ]
     },
     {
-      act: "NOCHE 3 · ACTO 10",
-      source: "BANDA C — TU PROPIA VOZ (+72H)",
+      act: "NOCHE 3 · ACTO 10", source: "BANDA C — TU PROPIA VOZ (+72H)",
       text: "La voz al otro lado es nítida: «Ya estamos en el punto de cruce. Si aguantas dos frecuencias más, podemos romper el bucle».",
       band: 2, targetFreq: 910, drift: 0.78, entityPeriod: 6800, reward: 70,
       tapeId: "T10", tapeTitle: "CINTA #10 — Conversación Cruzada",
@@ -239,8 +214,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ]
     },
     {
-      act: "NOCHE 3 · ACTO 11",
-      source: "BANDA B — TORMENTA FINAL",
+      act: "NOCHE 3 · ACTO 11", source: "BANDA B — TORMENTA FINAL",
       text: "Penúltima portadora. La frecuencia barre el espectro a gran velocidad mientras las presencias golpean el mamparo.",
       band: 1, targetFreq: 1075, drift: 0.85, entityPeriod: 6400, reward: 80,
       tapeId: "T11", tapeTitle: "CINTA #11 — Minuto 05:56 AM",
@@ -251,8 +225,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ]
     },
     {
-      act: "NOCHE 3 · ACTO 12",
-      source: "HORIZONTE CERO — BANDA C",
+      act: "NOCHE 3 · ACTO 12", source: "HORIZONTE CERO — BANDA C",
       text: "05:59 AM. Última señal de la falla de Oort. Sincroniza la onda final en BANDA C para cerrar las tres noches de guardia.",
       band: 2, targetFreq: 1005, drift: 0.92, entityPeriod: 6000, reward: 100,
       tapeId: "T12", tapeTitle: "CINTA #12 — Epílogo: 06:00 AM",
@@ -261,9 +234,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   ];
 
-  /* =========================================================================
-     3. MÓDULOS DE HARDWARE MEJORABLES (TALLER)
-     ========================================================================= */
   const SHOP_ITEMS = [
     { id: 'phase', name: 'Amplificador de Fase', desc: 'Amplía la zona de sintonía y acelera la decodificación.', baseCost: 40, maxLvl: 5 },
     { id: 'cooler', name: 'Disipador Criogénico', desc: 'Reduce la subida de ruido y mejora el botón PURGAR.', baseCost: 45, maxLvl: 5 },
@@ -271,103 +241,84 @@ document.addEventListener('DOMContentLoaded', () => {
     { id: 'hull', name: 'Blindaje del Núcleo', desc: 'Repara +25% de Núcleo al instante y reduce desgaste.', baseCost: 55, maxLvl: 5 }
   ];
 
-  /* =========================================================================
-     4. ESTADO PERSISTENTE Y DE SESIÓN
-     ========================================================================= */
-  const savedProfile = safeRead('chrono07_profile_v2', {
+  const savedProfile = safeRead('chrono07_profile_v3', {
     credits: 0,
     upgrades: { phase: 0, cooler: 0, stealth: 0, hull: 0 },
     tapes: [],
     bestWave: 0,
-    campaignSave: null // { actIndex, stability, karma }
+    campaignSave: null
   });
 
   const state = {
-    active: false,
-    mode: 'story',
-    actIndex: 0,
-    wave: 1,
-    karma: 0,
-    stability: 100,
-    sync: 0,
-    noise: 0,
-    userBand: 0,
-    targetBand: 0,
-    userFreq: 1000,
-    targetFreq: 890,
-    driftDir: 1,
-    driftSpeed: 0.12,
-    phase: 'tuning',
-    entityActive: false,
-    entityTimer: 0,
-    entityPeriod: 12000,
-    entityDuration: 0,
-    holdingMute: false,
-    gyroOn: false,
-    micOn: false,
-    micLevel: 0,
+    active: false, mode: 'story', actIndex: 0, wave: 1, karma: 0,
+    stability: 100, sync: 0, noise: 0,
+    userBand: 0, targetBand: 0, userFreq: 1000, targetFreq: 890,
+    driftDir: 1, driftSpeed: 0.12, phase: 'tuning',
+    entityActive: false, entityTimer: 0, entityPeriod: 12000, entityDuration: 0,
+    holdingMute: false, gyroOn: false, micOn: false, micLevel: 0,
     profile: savedProfile
   };
 
   function persistProfile() {
-    safeWrite('chrono07_profile_v2', state.profile);
+    safeWrite('chrono07_profile_v3', state.profile);
   }
 
   /* =========================================================================
-     5. REFERENCIAS DOM
+     3. REFERENCIAS DOM (CON PROTECCIÓN CONTRA NULOS)
      ========================================================================= */
+  const $ = (id) => document.getElementById(id);
   const dom = {
-    canvas: document.getElementById('scopeCanvas'),
-    led: document.getElementById('statusLed'),
-    hudAct: document.getElementById('hudAct'),
-    hudDirection: document.getElementById('hudDirection'),
-    hudFreq: document.getElementById('hudFreq'),
-    valStability: document.getElementById('valStability'),
-    barStability: document.getElementById('barStability'),
-    valSync: document.getElementById('valSync'),
-    barSync: document.getElementById('barSync'),
-    valNoise: document.getElementById('valNoise'),
-    barNoise: document.getElementById('barNoise'),
-    stealthBanner: document.getElementById('stealthBanner'),
-    logSource: document.getElementById('logSource'),
-    logMode: document.getElementById('logMode'),
-    logText: document.getElementById('logText'),
-    choiceGroup: document.getElementById('choiceGroup'),
-    signalQuality: document.getElementById('signalQuality'),
-    freqSlider: document.getElementById('freqSlider'),
+    canvas: $('scopeCanvas'),
+    led: $('statusLed'),
+    hudAct: $('hudAct'),
+    hudDirection: $('hudDirection'),
+    hudFreq: $('hudFreq'),
+    valStability: $('valStability'),
+    barStability: $('barStability'),
+    valSync: $('valSync'),
+    barSync: $('barSync'),
+    valNoise: $('valNoise'),
+    barNoise: $('barNoise'),
+    stealthBanner: $('stealthBanner'),
+    logSource: $('logSource'),
+    logMode: $('logMode'),
+    logText: $('logText'),
+    choiceGroup: $('choiceGroup'),
+    signalQuality: $('signalQuality'),
+    freqSlider: $('freqSlider'),
     bandBtns: Array.from(document.querySelectorAll('.band-btn')),
-    btnLock: document.getElementById('btnLock'),
-    btnSuppress: document.getElementById('btnSuppress'),
-    btnPulse: document.getElementById('btnPulse'),
-    btnGyro: document.getElementById('btnGyro'),
-    btnMic: document.getElementById('btnMic'),
-    btnAudio: document.getElementById('btnAudio'),
-    btnShop: document.getElementById('btnShop'),
-    btnTapes: document.getElementById('btnTapes'),
-    startModal: document.getElementById('startModal'),
-    btnContinueStory: document.getElementById('btnContinueStory'),
-    btnStartStory: document.getElementById('btnStartStory'),
-    btnStartEndless: document.getElementById('btnStartEndless'),
-    bestEndless: document.getElementById('bestEndless'),
-    shopModal: document.getElementById('shopModal'),
-    shopCredits: document.getElementById('shopCredits'),
-    shopList: document.getElementById('shopList'),
-    btnCloseShop: document.getElementById('btnCloseShop'),
-    tapesModal: document.getElementById('tapesModal'),
-    tapesList: document.getElementById('tapesList'),
-    btnCloseTapes: document.getElementById('btnCloseTapes')
+    btnLock: $('btnLock'),
+    btnSuppress: $('btnSuppress'),
+    btnPulse: $('btnPulse'),
+    btnGyro: $('btnGyro'),
+    btnMic: $('btnMic'),
+    btnAudio: $('btnAudio'),
+    btnShop: $('btnShop'),
+    btnTapes: $('btnTapes'),
+    startModal: $('startModal'),
+    btnContinueStory: $('btnContinueStory'),
+    btnStartStory: $('btnStartStory'),
+    btnStartEndless: $('btnStartEndless'),
+    bestEndless: $('bestEndless'),
+    shopModal: $('shopModal'),
+    shopCredits: $('shopCredits'),
+    shopList: $('shopList'),
+    btnCloseShop: $('btnCloseShop'),
+    tapesModal: $('tapesModal'),
+    tapesList: $('tapesList'),
+    btnCloseTapes: $('btnCloseTapes')
   };
 
-  const ctx = dom.canvas.getContext('2d');
-  dom.bestEndless.textContent = state.profile.bestWave;
+  const ctx = dom.canvas ? dom.canvas.getContext('2d') : null;
+  if (dom.bestEndless) dom.bestEndless.textContent = state.profile.bestWave;
 
-  // Mostrar botón de continuar si hay partida guardada
-  if (state.profile.campaignSave && state.profile.campaignSave.actIndex > 0) {
+  if (dom.btnContinueStory && state.profile.campaignSave && state.profile.campaignSave.actIndex > 0) {
     dom.btnContinueStory.classList.remove('hidden');
     dom.btnContinueStory.textContent = `CONTINUAR GUARDIA (ACTO ${state.profile.campaignSave.actIndex + 1}/12)`;
   }
 
   function fitCanvas() {
+    if (!dom.canvas || !ctx) return;
     const rect = dom.canvas.parentElement.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
     dom.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
@@ -378,13 +329,13 @@ document.addEventListener('DOMContentLoaded', () => {
   fitCanvas();
 
   /* =========================================================================
-     6. SENSORES DEL MÓVIL
+     4. SENSORES
      ========================================================================= */
   async function toggleGyro() {
     sfx.click();
     if (state.gyroOn) {
       state.gyroOn = false;
-      dom.btnGyro.classList.remove('active');
+      dom.btnGyro?.classList.remove('active');
       return;
     }
     try {
@@ -394,9 +345,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       window.addEventListener('deviceorientation', onDeviceTilt);
       state.gyroOn = true;
-      dom.btnGyro.classList.add('active');
+      dom.btnGyro?.classList.add('active');
     } catch (_) {
-      dom.logText.textContent = "Giroscopio no disponible en este navegador. Usa el dial táctil.";
+      if (dom.logText) dom.logText.textContent = "Giroscopio no disponible. Usa el dial táctil.";
     }
   }
 
@@ -405,19 +356,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const tilt = Math.max(-35, Math.min(35, e.gamma));
     const freq = Math.round(1000 + (tilt / 35) * 200);
     state.userFreq = freq;
-    dom.freqSlider.value = freq;
+    if (dom.freqSlider) dom.freqSlider.value = freq;
   }
 
-  let micStream = null;
-  let analyser = null;
-  let micBins = null;
+  let micStream = null, analyser = null, micBins = null;
 
   async function toggleMic() {
     sfx.click();
     if (state.micOn) {
       state.micOn = false;
       if (micStream) micStream.getTracks().forEach(t => t.stop());
-      dom.btnMic.classList.remove('active');
+      dom.btnMic?.classList.remove('active');
       return;
     }
     try {
@@ -429,17 +378,14 @@ document.addEventListener('DOMContentLoaded', () => {
       src.connect(analyser);
       micBins = new Uint8Array(analyser.frequencyBinCount);
       state.micOn = true;
-      dom.btnMic.classList.add('active');
+      dom.btnMic?.classList.add('active');
     } catch (_) {
-      dom.logText.textContent = "Micrófono no disponible. Mantén pulsado el botón SILENCIAR.";
+      if (dom.logText) dom.logText.textContent = "Micrófono bloqueado. Mantén pulsado SILENCIAR.";
     }
   }
 
   function sampleMic() {
-    if (!state.micOn || !analyser) {
-      state.micLevel = 0;
-      return;
-    }
+    if (!state.micOn || !analyser) { state.micLevel = 0; return; }
     analyser.getByteFrequencyData(micBins);
     let total = 0;
     for (let i = 0; i < micBins.length; i++) total += micBins[i];
@@ -447,7 +393,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* =========================================================================
-     7. FLUJO DE CAMPAÑA, GUARDADO Y TALLER
+     5. FLUJO PRINCIPAL
      ========================================================================= */
   function setBand(b) {
     state.userBand = b;
@@ -456,9 +402,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function beginSession(mode, resume = false) {
-    // Ocultar modal ANTES de cualquier llamada de audio
-    dom.startModal.classList.add('hidden');
+  function beginSession(mode, resume) {
+    if (dom.startModal) {
+      dom.startModal.classList.add('hidden');
+      dom.startModal.style.display = 'none';
+    }
     state.mode = mode;
     state.active = true;
     state.sync = 0;
@@ -501,12 +449,12 @@ document.addEventListener('DOMContentLoaded', () => {
     state.entityTimer = 0;
     state.entityActive = false;
 
-    dom.hudAct.textContent = act.act;
-    dom.logSource.textContent = act.source;
-    dom.logText.textContent = act.text;
-    dom.choiceGroup.innerHTML = '';
-    dom.stealthBanner.style.display = 'none';
-    dom.led.classList.remove('danger');
+    if (dom.hudAct) dom.hudAct.textContent = act.act;
+    if (dom.logSource) dom.logSource.textContent = act.source;
+    if (dom.logText) dom.logText.textContent = act.text;
+    if (dom.choiceGroup) dom.choiceGroup.innerHTML = '';
+    if (dom.stealthBanner) dom.stealthBanner.style.display = 'none';
+    dom.led?.classList.remove('danger');
 
     state.profile.campaignSave = { actIndex: index, stability: state.stability, karma: state.karma };
     persistProfile();
@@ -522,12 +470,12 @@ document.addEventListener('DOMContentLoaded', () => {
     state.entityTimer = 0;
     state.entityActive = false;
 
-    dom.hudAct.textContent = `INFINITA · OLEADA ${waveNum}`;
-    dom.logSource.textContent = `ANOMALÍA #${300 + waveNum}`;
-    dom.logText.textContent = `Señal anómala en BANDA ${['A', 'B', 'C'][state.targetBand]}. Encuentra la fase antes de que el ruido sature la sala.`;
-    dom.choiceGroup.innerHTML = '';
-    dom.stealthBanner.style.display = 'none';
-    dom.led.classList.remove('danger');
+    if (dom.hudAct) dom.hudAct.textContent = `INFINITA · OLEADA ${waveNum}`;
+    if (dom.logSource) dom.logSource.textContent = `ANOMALÍA #${300 + waveNum}`;
+    if (dom.logText) dom.logText.textContent = `Señal anómala en BANDA ${['A', 'B', 'C'][state.targetBand]}. Encuentra la fase antes de que el ruido sature la sala.`;
+    if (dom.choiceGroup) dom.choiceGroup.innerHTML = '';
+    if (dom.stealthBanner) dom.stealthBanner.style.display = 'none';
+    dom.led?.classList.remove('danger');
   }
 
   function unlockTape(id) {
@@ -541,14 +489,14 @@ document.addEventListener('DOMContentLoaded', () => {
     sfx.lock();
     vibrate([40, 30, 75]);
     state.entityActive = false;
-    dom.stealthBanner.style.display = 'none';
-    dom.led.classList.remove('danger');
+    if (dom.stealthBanner) dom.stealthBanner.style.display = 'none';
+    dom.led?.classList.remove('danger');
 
     if (state.mode === 'endless') {
       state.profile.credits += 15 + state.wave * 3;
       if (state.wave > state.profile.bestWave) {
         state.profile.bestWave = state.wave;
-        dom.bestEndless.textContent = state.profile.bestWave;
+        if (dom.bestEndless) dom.bestEndless.textContent = state.profile.bestWave;
       }
       persistProfile();
       state.stability = Math.min(100, state.stability + 12 + state.profile.upgrades.hull * 2);
@@ -568,19 +516,14 @@ document.addEventListener('DOMContentLoaded', () => {
       persistProfile();
       dom.hudAct.textContent = "GUARDIA COMPLETADA";
       dom.logSource.textContent = "06:00 AM · EPÍLOGO";
-
-      let ending = "";
-      if (state.stability >= 70 && state.karma >= 4) {
-        ending = "FINAL I — RESCATE EN OORT: Ambos equipos salen a la superficie al amanecer. Has dominado las tres noches sin romper el continuo.";
-      } else if (state.karma < 0) {
-        ending = "FINAL II — SELLADO HERMÉTICO: La grieta ha desaparecido para siempre. El Sector 07 sobrevive, aunque la Estación 08 queda en silencio eterno.";
-      } else {
-        ending = "FINAL III — ÚLTIMO OPERADOR: El relevo llega con la primera luz. Tus 12 cintas guardan la única prueba de lo ocurrido bajo el basalto.";
-      }
-
+      let ending = state.stability >= 70 && state.karma >= 4
+        ? "FINAL I — RESCATE EN OORT: Ambos equipos salen a la superficie al amanecer."
+        : state.karma < 0
+          ? "FINAL II — SELLADO HERMÉTICO: La grieta desaparece para siempre."
+          : "FINAL III — ÚLTIMO OPERADOR: El relevo llega con la primera luz y tus 12 cintas a salvo.";
       dom.logText.textContent = ending;
       dom.choiceGroup.innerHTML = `<button class="decision-btn" id="btnEndMenu">> VOLVER AL MENÚ PRINCIPAL</button>`;
-      document.getElementById('btnEndMenu').onclick = () => location.reload();
+      $('btnEndMenu').onclick = () => location.reload();
       return;
     }
 
@@ -597,10 +540,7 @@ document.addEventListener('DOMContentLoaded', () => {
         sfx.click();
         state.stability = Math.max(10, Math.min(100, state.stability + c.stability));
         state.karma += c.karma;
-        if (c.cr) {
-          state.profile.credits += c.cr;
-          persistProfile();
-        }
+        if (c.cr) { state.profile.credits += c.cr; persistProfile(); }
         state.actIndex++;
         setupAct(state.actIndex);
         dom.logText.textContent = `${c.outcome} — ${CAMPAIGN[state.actIndex].text}`;
@@ -614,12 +554,12 @@ document.addEventListener('DOMContentLoaded', () => {
     state.entityActive = false;
     sfx.alarm();
     vibrate([180, 90, 260]);
-    dom.stealthBanner.style.display = 'none';
+    if (dom.stealthBanner) dom.stealthBanner.style.display = 'none';
     dom.hudAct.textContent = "COLAPSO DEL NÚCLEO";
     dom.logSource.textContent = "FALLO CRÍTICO";
     dom.logText.textContent = msg;
     dom.choiceGroup.innerHTML = `<button class="decision-btn" id="btnRetryAct">> REINTENTAR ACTO ACTUAL</button>`;
-    document.getElementById('btnRetryAct').onclick = () => {
+    $('btnRetryAct').onclick = () => {
       state.stability = 80;
       state.noise = 0;
       if (state.mode === 'story') setupAct(state.actIndex);
@@ -628,6 +568,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderShop() {
+    if (!dom.shopList) return;
     dom.shopCredits.textContent = state.profile.credits;
     dom.shopList.innerHTML = '';
     SHOP_ITEMS.forEach(item => {
@@ -645,15 +586,12 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         <p>${item.desc}</p>
       `;
-      const btn = card.querySelector('button');
-      btn.onclick = () => {
+      card.querySelector('button').onclick = () => {
         if (maxed || state.profile.credits < cost) return;
         sfx.lock();
         state.profile.credits -= cost;
         state.profile.upgrades[item.id] = lvl + 1;
-        if (item.id === 'hull') {
-          state.stability = Math.min(100, state.stability + 25);
-        }
+        if (item.id === 'hull') state.stability = Math.min(100, state.stability + 25);
         persistProfile();
         renderShop();
       };
@@ -662,7 +600,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* =========================================================================
-     8. BUCLE DE SIMULACIÓN Y OSCILOSCOPIO (60 FPS)
+     6. BUCLE PRINCIPAL (60 FPS)
      ========================================================================= */
   let prevTime = performance.now();
   let phaseShift = 0;
@@ -670,7 +608,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function loop(now) {
     const dt = Math.min(80, now - prevTime);
     prevTime = now;
-
     sampleMic();
 
     if (state.active && state.phase === 'tuning') {
@@ -715,7 +652,6 @@ document.addEventListener('DOMContentLoaded', () => {
         state.noise = Math.min(100, state.noise + dt * noiseRate);
       }
 
-      // Presencias acústicas
       state.entityTimer += dt;
       if (!state.entityActive && state.entityTimer >= state.entityPeriod) {
         state.entityActive = true;
@@ -723,8 +659,8 @@ document.addEventListener('DOMContentLoaded', () => {
         state.entityTimer = 0;
         sfx.alarm();
         vibrate(100);
-        dom.stealthBanner.style.display = 'block';
-        dom.led.classList.add('danger');
+        if (dom.stealthBanner) dom.stealthBanner.style.display = 'block';
+        dom.led?.classList.add('danger');
       }
 
       if (state.entityActive) {
@@ -736,40 +672,32 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
           state.stability = Math.min(100, state.stability + dt * 0.004);
         }
-
         if (state.entityDuration <= 0) {
           state.entityActive = false;
-          dom.stealthBanner.style.display = 'none';
-          dom.led.classList.remove('danger');
+          if (dom.stealthBanner) dom.stealthBanner.style.display = 'none';
+          dom.led?.classList.remove('danger');
         }
       }
 
-      if (state.noise >= 96) {
-        state.stability = Math.max(0, state.stability - dt * 0.012);
-      }
-
-      if (state.stability <= 0) {
-        onCoreCollapse("Los condensadores colapsaron por sobrecarga. Puedes reintentar este acto conservando tus mejoras.");
-      }
+      if (state.noise >= 96) state.stability = Math.max(0, state.stability - dt * 0.012);
+      if (state.stability <= 0) onCoreCollapse("Los condensadores colapsaron. Puedes reintentar este acto conservando tus mejoras.");
     }
 
-    refreshMetrics();
+    if (dom.hudFreq) dom.hudFreq.textContent = `${(state.userFreq / 10).toFixed(1)} MHz`;
+    if (dom.valStability) dom.valStability.textContent = `${Math.ceil(state.stability)}%`;
+    if (dom.barStability) dom.barStability.style.width = `${state.stability}%`;
+    if (dom.valSync) dom.valSync.textContent = `${Math.floor(state.sync)}%`;
+    if (dom.barSync) dom.barSync.style.width = `${state.sync}%`;
+    if (dom.valNoise) dom.valNoise.textContent = `${Math.floor(state.noise)}%`;
+    if (dom.barNoise) dom.barNoise.style.width = `${state.noise}%`;
+    if (dom.logMode) dom.logMode.textContent = `${state.profile.credits} CR`;
+
     drawScope(dt);
     requestAnimationFrame(loop);
   }
 
-  function refreshMetrics() {
-    dom.hudFreq.textContent = `${(state.userFreq / 10).toFixed(1)} MHz`;
-    dom.valStability.textContent = `${Math.ceil(state.stability)}%`;
-    dom.barStability.style.width = `${state.stability}%`;
-    dom.valSync.textContent = `${Math.floor(state.sync)}%`;
-    dom.barSync.style.width = `${state.sync}%`;
-    dom.valNoise.textContent = `${Math.floor(state.noise)}%`;
-    dom.barNoise.style.width = `${state.noise}%`;
-    dom.logMode.textContent = `${state.profile.credits} CR`;
-  }
-
   function drawScope(dt) {
+    if (!dom.canvas || !ctx) return;
     const w = dom.canvas.clientWidth;
     const h = dom.canvas.clientHeight;
     if (w <= 0 || h <= 0) return;
@@ -780,25 +708,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     ctx.strokeStyle = 'rgba(16, 185, 129, 0.09)';
     ctx.lineWidth = 1;
-    for (let x = 0; x < w; x += 26) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
-    }
-    for (let y = 0; y < h; y += 26) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-    }
+    for (let x = 0; x < w; x += 26) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 0; y < h; y += 26) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
 
     phaseShift += dt * 0.0065;
     const rightBand = state.userBand === state.targetBand;
-    const diff = Math.abs(state.userFreq - state.targetFreq);
-    const inTune = rightBand && diff <= (22 + state.profile.upgrades.phase * 4);
+    const inTune = rightBand && Math.abs(state.userFreq - state.targetFreq) <= (22 + state.profile.upgrades.phase * 4);
 
-    // Onda Objetivo (solo visible claramente en su banda; ruido plano en otras bandas)
     ctx.beginPath();
     ctx.strokeStyle = state.entityActive ? '#ef4444' : (rightBand ? '#10b981' : 'rgba(16, 185, 129, 0.25)');
     ctx.lineWidth = rightBand ? 2.6 : 1.4;
     const kTarget = (state.targetFreq - 740) * 0.00017;
     const amp = rightBand ? h * 0.28 : h * 0.05;
-
     for (let x = 0; x < w; x += 3) {
       const jitter = (state.noise / 100) * (Math.random() - 0.5) * 14;
       const y = midY + Math.sin(x * kTarget + phaseShift) * amp + jitter;
@@ -806,7 +727,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     ctx.stroke();
 
-    // Onda del Operador
     ctx.beginPath();
     ctx.strokeStyle = inTune ? '#6ee7b7' : '#f97316';
     ctx.lineWidth = 2.2;
@@ -819,8 +739,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* =========================================================================
-     9. EVENTOS DE BOTONES Y MODALES
+     7. CONEXIÓN DE BOTONES (BLINDADA)
      ========================================================================= */
+  dom.btnContinueStory?.addEventListener('click', () => beginSession('story', true));
+  dom.btnStartStory?.addEventListener('click', () => beginSession('story', false));
+  dom.btnStartEndless?.addEventListener('click', () => beginSession('endless', false));
+
   dom.bandBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       sfx.click();
@@ -828,15 +752,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  dom.freqSlider.addEventListener('input', (e) => {
+  dom.freqSlider?.addEventListener('input', (e) => {
     state.userFreq = parseInt(e.target.value, 10);
   });
 
-  dom.btnLock.addEventListener('click', () => {
+  dom.btnLock?.addEventListener('click', () => {
     if (state.phase !== 'tuning') return;
-    const rightBand = state.userBand === state.targetBand;
     const tol = 24 + state.profile.upgrades.phase * 4;
-    if (rightBand && Math.abs(state.userFreq - state.targetFreq) <= tol) {
+    if (state.userBand === state.targetBand && Math.abs(state.userFreq - state.targetFreq) <= tol) {
       state.sync = Math.min(100, state.sync + 34);
       sfx.lock();
       vibrate(35);
@@ -847,50 +770,41 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  const holdStart = (e) => {
-    e.preventDefault();
-    state.holdingMute = true;
-    dom.btnSuppress.classList.add('holding');
-  };
-  const holdEnd = () => {
-    state.holdingMute = false;
-    dom.btnSuppress.classList.remove('holding');
-  };
-
-  dom.btnSuppress.addEventListener('mousedown', holdStart);
-  dom.btnSuppress.addEventListener('touchstart', holdStart, { passive: false });
+  const holdStart = (e) => { e.preventDefault(); state.holdingMute = true; dom.btnSuppress?.classList.add('holding'); };
+  const holdEnd = () => { state.holdingMute = false; dom.btnSuppress?.classList.remove('holding'); };
+  dom.btnSuppress?.addEventListener('mousedown', holdStart);
+  dom.btnSuppress?.addEventListener('touchstart', holdStart, { passive: false });
   window.addEventListener('mouseup', holdEnd);
   window.addEventListener('touchend', holdEnd);
 
-  dom.btnPulse.addEventListener('click', () => {
+  dom.btnPulse?.addEventListener('click', () => {
     if (state.phase !== 'tuning') return;
     sfx.purge();
     vibrate(45);
-    const power = 45 + state.profile.upgrades.cooler * 8;
-    state.noise = Math.max(0, state.noise - power);
+    state.noise = Math.max(0, state.noise - (45 + state.profile.upgrades.cooler * 8));
     state.stability = Math.max(5, state.stability - 2);
   });
 
-  dom.btnGyro.addEventListener('click', toggleGyro);
-  dom.btnMic.addEventListener('click', toggleMic);
-
-  dom.btnAudio.addEventListener('click', () => {
+  dom.btnGyro?.addEventListener('click', toggleGyro);
+  dom.btnMic?.addEventListener('click', toggleMic);
+  dom.btnAudio?.addEventListener('click', () => {
     sfx.enabled = !sfx.enabled;
     dom.btnAudio.classList.toggle('active', sfx.enabled);
   });
 
-  dom.btnShop.addEventListener('click', () => {
+  dom.btnShop?.addEventListener('click', () => {
     sfx.click();
     renderShop();
-    dom.shopModal.classList.remove('hidden');
+    dom.shopModal?.classList.remove('hidden');
   });
-  dom.btnCloseShop.addEventListener('click', () => {
+  dom.btnCloseShop?.addEventListener('click', () => {
     sfx.click();
-    dom.shopModal.classList.add('hidden');
+    dom.shopModal?.classList.add('hidden');
   });
 
-  dom.btnTapes.addEventListener('click', () => {
+  dom.btnTapes?.addEventListener('click', () => {
     sfx.click();
+    if (!dom.tapesList) return;
     dom.tapesList.innerHTML = '';
     CAMPAIGN.forEach(act => {
       const unlocked = state.profile.tapes.includes(act.tapeId);
@@ -902,16 +816,12 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
       dom.tapesList.appendChild(card);
     });
-    dom.tapesModal.classList.remove('hidden');
+    dom.tapesModal?.classList.remove('hidden');
   });
-  dom.btnCloseTapes.addEventListener('click', () => {
+  dom.btnCloseTapes?.addEventListener('click', () => {
     sfx.click();
-    dom.tapesModal.classList.add('hidden');
+    dom.tapesModal?.classList.add('hidden');
   });
-
-  dom.btnContinueStory.addEventListener('click', () => beginSession('story', true));
-  dom.btnStartStory.addEventListener('click', () => beginSession('story', false));
-  dom.btnStartEndless.addEventListener('click', () => beginSession('endless', false));
 
   requestAnimationFrame(loop);
-});
+})();
