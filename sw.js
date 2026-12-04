@@ -1,10 +1,11 @@
-const CACHE_NAME = 'chrono-signal-v1';
+const CACHE_NAME = 'chrono-07-v2';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './game.js',
-  './manifest.json'
+  './manifest.json',
+  './icon.svg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -23,8 +24,15 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Network-First: siempre intenta traer la última versión de GitHub y usa caché solo si no hay red
 self.addEventListener('fetch', (event) => {
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+    fetch(event.request)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });
