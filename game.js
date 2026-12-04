@@ -1,81 +1,108 @@
-(() => {
-  if ('serviceWorker' in navigator) {
+document.addEventListener('DOMContentLoaded', () => {
+  /* =========================================================================
+     0. UTILIDADES SEGURAS (STORAGE Y SERVICE WORKER)
+     ========================================================================= */
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 
+  function safeRead(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function safeWrite(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (_) {}
+  }
+
+  function vibrate(pattern) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    } catch (_) {}
+  }
+
   /* =========================================================================
-     1. MOTOR DE SONIDO ANALÓGICO (SONAR DE PROXIMIDAD + EFECTOS)
+     1. MOTOR DE AUDIO ANALÓGICO (BLINDADO CONTRA ERRORES DE NAVEGADOR)
      ========================================================================= */
   class SoundEngine {
     constructor() {
       this.ctx = null;
       this.enabled = true;
-      this.lastSonarTime = 0;
+      this.lastSonar = 0;
     }
 
     unlock() {
-      if (!this.ctx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        this.ctx = new AudioCtx();
-      }
-      if (this.ctx.state === 'suspended') {
-        this.ctx.resume();
-      }
+      try {
+        if (!this.ctx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          this.ctx = new Ctx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      } catch (_) {}
     }
 
-    tone(freq, type, duration, gainVal) {
+    tone(freq, type, duration, vol) {
       if (!this.enabled) return;
-      this.unlock();
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(gainVal, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + duration);
+      try {
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      } catch (_) {}
     }
 
-    click() { this.tone(680, 'triangle', 0.04, 0.07); }
-
-    lockSuccess() {
-      this.tone(523.25, 'sine', 0.1, 0.12);
-      setTimeout(() => this.tone(783.99, 'sine', 0.18, 0.14), 80);
+    click() { this.tone(660, 'triangle', 0.04, 0.06); }
+    lock() {
+      this.tone(523.25, 'sine', 0.1, 0.11);
+      setTimeout(() => this.tone(783.99, 'sine', 0.18, 0.12), 80);
     }
-
     purge() {
       if (!this.enabled) return;
-      this.unlock();
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(340, now);
-      osc.frequency.exponentialRampToValueAtTime(55, now + 0.25);
-      gain.gain.setValueAtTime(0.14, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.25);
+      try {
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.24);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      } catch (_) {}
     }
-
     alarm() {
-      this.tone(180, 'sawtooth', 0.16, 0.14);
-      setTimeout(() => this.tone(135, 'sawtooth', 0.2, 0.14), 130);
+      this.tone(180, 'sawtooth', 0.15, 0.12);
+      setTimeout(() => this.tone(135, 'sawtooth', 0.19, 0.12), 125);
     }
-
-    // Pulso acústico que acelera cuanto más cerca estás de la frecuencia correcta
-    updateSonar(now, closeness, inTune) {
+    sonar(now, closeness, inTune) {
       if (!this.enabled || closeness < 0.35) return;
-      const interval = inTune ? 190 : Math.max(240, 950 - closeness * 650);
-      if (now - this.lastSonarTime >= interval) {
-        this.lastSonarTime = now;
-        const pitch = inTune ? 880 : 380 + closeness * 320;
-        this.tone(pitch, 'sine', 0.055, inTune ? 0.08 : 0.045);
+      const interval = inTune ? 185 : Math.max(240, 920 - closeness * 620);
+      if (now - this.lastSonar >= interval) {
+        this.lastSonar = now;
+        this.tone(inTune ? 880 : 380 + closeness * 320, 'sine', 0.05, inTune ? 0.07 : 0.04);
       }
     }
   }
@@ -83,126 +110,178 @@
   const sfx = new SoundEngine();
 
   /* =========================================================================
-     2. CAMPAÑA NARRATIVA (5 ACTOS COMPLETOS CON DECISIONES Y CINTAS)
+     2. CAMPAÑA EXTENDIDA: 12 ACTOS EN 3 NOCHES + 12 CINTAS
      ========================================================================= */
   const CAMPAIGN = [
+    // --- NOCHE 1: LA FALLA DE OORT ---
     {
-      act: "ACTO I // ECO EN LA ESCARCHA",
-      source: "CANAL 01 — PORTADORA FANTASMA",
-      text: "03:14 AM. El receptor magnético de la sala norte acaba de despertar solo. Entre la estática surge una voz que repite tu número de placa, pero la marca temporal del paquete indica dentro de exactamente 72 horas.",
-      targetFreq: 890,
-      drift: 0.12,
-      entityPeriod: 13000,
-      tapeId: "TAPE_01",
-      tapeTitle: "CINTA #01 — Dra. Elena Vance (Día +3)",
-      tapeBody: "«Si escuchas esto en el turno de noche del jueves, no abras la escotilla del condensador. La grieta no emite radiación: está copiando las ondas cerebrales de quien opera la consola».",
+      act: "NOCHE 1 · ACTO 01",
+      source: "CANAL A — PORTADORA FANTASMA",
+      text: "03:14 AM. El receptor norte despierta solo. Entre la escarcha magnética aparece tu propio indicativo de operador, pero con fecha de dentro de 72 horas.",
+      band: 0, targetFreq: 890, drift: 0.10, entityPeriod: 15000, reward: 25,
+      tapeId: "T01", tapeTitle: "CINTA #01 — Registro de Turno (Día +3)",
+      tapeBody: "«Si escuchas esto la noche del jueves, no bajes al condensador. La grieta está replicando las firmas acústicas de la sala de control».",
       choices: [
-        {
-          label: "Grabar la voz completa en la cinta maestra (Riesgo térmico)",
-          stability: -6,
-          karma: 1,
-          outcome: "Has volcado el audio íntegro a memoria. Los tubos de vacío chisporrotean, pero ahora tienes pruebas."
-        },
-        {
-          label: "Atenuar la ganancia para proteger los relés del núcleo",
-          stability: +8,
-          karma: 0,
-          outcome: "Circuito estabilizado. La grabación queda limpia y la temperatura del reactor desciende."
-        }
+        { label: "Volcar audio completo a la cinta maestra (-5% Núcleo, +15 CR)", stability: -5, karma: 1, cr: 15, outcome: "Grabación íntegra archivada. Los relés chisporrotean." },
+        { label: "Atenuar ganancia para cuidar los circuitos (+8% Núcleo)", stability: 8, karma: 0, cr: 0, outcome: "Osciladores fríos y estables." }
       ]
     },
     {
-      act: "ACTO II // LO QUE CAMINA EN EL PASILLO",
-      source: "SENSOR SÍSMICO — PUERTA BLINDADA B",
-      text: "Al otro lado del acero blindado algo arrastra pasos lentos. No tiene masa física en el radar, pero responde al sonido: cada pico acústico en esta sala hace vibrar los cerrojos.",
-      targetFreq: 1110,
-      drift: 0.28,
-      entityPeriod: 9500,
-      tapeId: "TAPE_02",
-      tapeTitle: "CINTA #02 — Protocolo de Silencio Absoluto",
-      tapeBody: "«Las entidades de fase son ciegas a la luz, pero perciben cualquier perturbación sonora o vibración en el metal. Cuando el indicador rojo parpadee, corta toda emisión hasta que pasen de largo».",
+      act: "NOCHE 1 · ACTO 02",
+      source: "SENSOR SÍSMICO — PUERTA B",
+      text: "Algo se desplaza por el pasillo exterior. Los sensores ópticos no muestran nada, pero cualquier vibración en la consola hace temblar los cerrojos.",
+      band: 0, targetFreq: 1105, drift: 0.22, entityPeriod: 11000, reward: 30,
+      tapeId: "T02", tapeTitle: "CINTA #02 — Protocolo de Silencio",
+      tapeBody: "«Las presencias de fase son ciegas, pero oyen cada pulso eléctrico. Cuando salte la alarma roja, corta toda emisión hasta que se alejen».",
       choices: [
-        {
-          label: "Transmitir un mapa de salida hacia tu yo del futuro",
-          stability: -8,
-          karma: 1,
-          outcome: "Paquete enviado a través de la brecha. Alguien al otro lado acaba de recibir las claves de evacuación."
-        },
-        {
-          label: "Sellar el puerto de salida para evitar bucles temporales",
-          stability: +7,
-          karma: -1,
-          outcome: "Puerto bloqueado. La presión en los mamparos cede, aunque perdiste contacto directo con la otra línea."
-        }
+        { label: "Enviar plano de evacuación hacia el futuro (-6% Núcleo)", stability: -6, karma: 1, cr: 10, outcome: "Plano transmitido al otro lado de la brecha." },
+        { label: "Cerrar compuerta de salida de datos (+6% Núcleo)", stability: 6, karma: -1, cr: 0, outcome: "Compuerta sellada. La presión exterior remite." }
       ]
     },
     {
-      act: "ACTO III // TORMENTA DE FASE",
-      source: "NÚCLEO MAGNÉTICO — INESTABILIDAD",
-      text: "Dos calendarios distintos se superponen en los monitores. La portadora anómala empieza a desplazarse por el dial mientras la saturación ambiental amenaza con quemar el osciloscopio.",
-      targetFreq: 935,
-      drift: 0.48,
-      entityPeriod: 8500,
-      tapeId: "TAPE_03",
-      tapeTitle: "CINTA #03 — Nota bajo el Dial Principal",
-      tapeBody: "«Encontré esto escrito con lápiz detrás del panel frontal: 'Si la saturación sube demasiado, dispara el pulso inverso antes de que llegue al 90% o perderás el enlace'».",
+      act: "NOCHE 1 · ACTO 03",
+      source: "BANDA B — INTERFERENCIA SOLAR",
+      text: "La portadora acaba de saltar de banda. Pulsa BANDA B en el panel para localizar la onda antes de que el ruido sature el visor.",
+      band: 1, targetFreq: 950, drift: 0.30, entityPeriod: 10500, reward: 35,
+      tapeId: "T03", tapeTitle: "CINTA #03 — Nota bajo el Chasis",
+      tapeBody: "«El operador anterior dejó esto pegado con cinta aislante: 'Si la señal desaparece del osciloscopio, cambia de banda A/B/C de inmediato'».",
       choices: [
-        {
-          label: "Desviar energía de calefacción al amplificador de señal",
-          stability: -10,
-          karma: 1,
-          outcome: "La temperatura de la cabina cae bajo cero, pero la señal del futuro entra con nitidez cristalina."
-        },
-        {
-          label: "Mantener el reparto estándar de energía",
-          stability: +5,
-          karma: 0,
-          outcome: "El transceptor aguanta la tormenta sin sufrir sobrecargas."
-        }
+        { label: "Calibrar los filtros de banda (+20 CR, -5% Núcleo)", stability: -5, karma: 0, cr: 20, outcome: "Filtros calibrados. Obtienes piezas de calibración extra." },
+        { label: "Purgar condensadores en frío (+10% Núcleo)", stability: 10, karma: 0, cr: 0, outcome: "Núcleo refrigerado." }
       ]
     },
     {
-      act: "ACTO IV // LA VOZ AL OTRO LADO",
-      source: "ENLACE DIRECTO — OPERADOR (+72 HORAS)",
-      text: "La estática desaparece de golpe. Quien habla al otro lado eres tú mismo: «Solo nos quedan tres minutos antes de que el condensador colapse. Dime qué hacemos con el ancla magnética».",
-      targetFreq: 1150,
-      drift: 0.65,
-      entityPeriod: 7800,
-      tapeId: "TAPE_04",
-      tapeTitle: "CINTA #04 — Última Transmisión del Sector 07",
-      tapeBody: "«No estamos atrapados aquí por accidente. Este transceptor es el único puente que impide que ambas líneas temporales choquen entre sí».",
+      act: "NOCHE 1 · ACTO 04",
+      source: "RELEVO FALLIDO — 05:50 AM",
+      text: "El ascensor de relevo no responde. Una voz metálica pide permiso para enlazar desde la Estación Gemela 08, clausurada hace cuatro años.",
+      band: 1, targetFreq: 1140, drift: 0.38, entityPeriod: 9500, reward: 40,
+      tapeId: "T04", tapeTitle: "CINTA #04 — Fin de la Primera Noche",
+      tapeBody: "«06:00 AM. Nadie vino al relevo. La radio local solo repite el parte meteorológico del martes pasado en bucle».",
       choices: [
-        {
-          label: "Invertir la polaridad para rescatar a la dotación atrapada",
-          stability: -12,
-          karma: 2,
-          outcome: "Polaridad invertida. Las bobinas rugen al límite mientras abres un corredor seguro."
-        },
-        {
-          label: "Colapsar la brecha de forma controlada y definitiva",
-          stability: +10,
-          karma: -1,
-          outcome: "Secuencia de cierre armada. Vas a sellar la falla para siempre."
-        }
+        { label: "Aceptar el enlace con la Estación 08 (-8% Núcleo, +1 Karma)", stability: -8, karma: 1, cr: 15, outcome: "Puente con Estación 08 abierto. Comienza la Noche 2." },
+        { label: "Aislar la antena exterior (+12% Núcleo)", stability: 12, karma: -1, cr: 5, outcome: "Antena aislada. Recibes la segunda noche con energía de sobra." }
+      ]
+    },
+
+    // --- NOCHE 2: ECOS DE LA ESTACIÓN GEMELA ---
+    {
+      act: "NOCHE 2 · ACTO 05",
+      source: "BANDA C — ESTACIÓN 08",
+      text: "Segunda noche. La temperatura de la sala ha bajado a 6 °C. Un técnico llamado Marcos emite en BANDA C pidiendo sincronización urgente.",
+      band: 2, targetFreq: 865, drift: 0.44, entityPeriod: 9200, reward: 45,
+      tapeId: "T05", tapeTitle: "CINTA #05 — Marcos (Estación 08)",
+      tapeBody: "«Aquí no hay nieve, hay ceniza estática. Si logras mantener la portadora estable, podemos cruzar los registros de ambos reactores».",
+      choices: [
+        { label: "Compartir energía auxiliar con Estación 08 (-10% Núcleo, +25 CR)", stability: -10, karma: 1, cr: 25, outcome: "Marcos recibe la carga y te envía módulos de calibración." },
+        { label: "Solo recibir datos sin emitir carga (+5% Núcleo)", stability: 5, karma: 0, cr: 10, outcome: "Datos descargados con consumo mínimo." }
       ]
     },
     {
-      act: "ACTO V // HORIZONTE CERO",
-      source: "SINGULARIDAD — ÚLTIMA FRECUENCIA",
-      text: "05:57 AM. La brecha está a punto de cerrarse. Completa la última sincronización armónica mientras resistes el último barrido acústico.",
-      targetFreq: 1020,
-      drift: 0.8,
-      entityPeriod: 7000,
-      tapeId: "TAPE_05",
-      tapeTitle: "CINTA #05 — Epílogo: Amanecer en Oort",
-      tapeBody: "«06:00 AM. El zumbido del subsuelo se ha detenido. En la bandeja de entrada solo queda un registro limpio y la certeza de que la noche ha terminado».",
+      act: "NOCHE 2 · ACTO 06",
+      source: "ANOMALÍA DE FASE — BANDA A",
+      text: "Las agujas del tablero giran al revés. La señal ha regresado a BANDA A y oscila más rápido que ayer.",
+      band: 0, targetFreq: 1040, drift: 0.52, entityPeriod: 8600, reward: 50,
+      tapeId: "T06", tapeTitle: "CINTA #06 — Expediente Oort-1998",
+      tapeBody: "«El proyecto nunca fue un observatorio astronómico. Excavaron 400 metros bajo el basalto porque aquí el tiempo fluye un 0,4% más lento».",
+      choices: [
+        { label: "Descifrar el expediente clasificado (+20 CR)", stability: -5, karma: 1, cr: 20, outcome: "Expediente copiado a memoria local." },
+        { label: "Borrar el rastro para evitar la alarma interna (+10% Núcleo)", stability: 10, karma: -1, cr: 0, outcome: "Registros purgados. El sistema se calma." }
+      ]
+    },
+    {
+      act: "NOCHE 2 · ACTO 07",
+      source: "ALERTA ACÚSTICA — BANDA C",
+      text: "Dos presencias recorren simultáneamente el túnel de ventilación. Sintoniza en BANDA C sin descuidar el botón de silencio.",
+      band: 2, targetFreq: 1160, drift: 0.58, entityPeriod: 7800, reward: 55,
+      tapeId: "T07", tapeTitle: "CINTA #07 — Grabación Ambiental #19",
+      tapeBody: "«(Tres minutos de estática. En el minuto 02:11 se oyen pasos metálicos y una voz idéntica a la tuya susurrando: 'No apagues el visor')».",
+      choices: [
+        { label: "Sobrealimentar el blindaje acústico (-8% Núcleo, +15 CR)", stability: -8, karma: 0, cr: 15, outcome: "Blindaje reforzado temporalmente." },
+        { label: "Pasar a modo de bajo consumo (+10% Núcleo)", stability: 10, karma: 0, cr: 0, outcome: "Consumo reducido al mínimo." }
+      ]
+    },
+    {
+      act: "NOCHE 2 · ACTO 08",
+      source: "COLAPSO PARCIAL — BANDA B",
+      text: "El generador diésel tose y se apaga durante dos segundos. Al volver la luz, el reloj marca las 03:14 AM por tercera vez.",
+      band: 1, targetFreq: 840, drift: 0.65, entityPeriod: 7500, reward: 60,
+      tapeId: "T08", tapeTitle: "CINTA #08 — Cierre de la Segunda Noche",
+      tapeBody: "«El bucle se está cerrando. Mañana por la noche ambas estaciones ocuparán exactamente la misma coordenada temporal».",
+      choices: [
+        { label: "Preparar puente de rescate para mañana (-10% Núcleo, +1 Karma)", stability: -10, karma: 1, cr: 25, outcome: "Condensadores cargados para la Noche 3." },
+        { label: "Armar secuencia de desconexión total (+15% Núcleo)", stability: 15, karma: -1, cr: 10, outcome: "Protocolo de sellado listo para la noche final." }
+      ]
+    },
+
+    // --- NOCHE 3: HORIZONTE CERO ---
+    {
+      act: "NOCHE 3 · ACTO 09",
+      source: "BANDA A — CONVERGENCIA",
+      text: "Tercera y última noche. Las paredes zumban en una nota grave constante. Tu consola muestra ecos de todas las decisiones tomadas.",
+      band: 0, targetFreq: 1125, drift: 0.72, entityPeriod: 7200, reward: 65,
+      tapeId: "T09", tapeTitle: "CINTA #09 — Telemetría del Núcleo",
+      tapeBody: "«La saturación ya no viene de fuera: la estamos generando nosotros al intentar recordar dos presentes a la vez».",
+      choices: [
+        { label: "Estabilizar el canal de voz con Marcos (-8% Núcleo, +1 Karma)", stability: -8, karma: 1, cr: 20, outcome: "Marcos confirma que puede ver la salida." },
+        { label: "Desviar todo a los escudos térmicos (+12% Núcleo)", stability: 12, karma: 0, cr: 5, outcome: "Escudos al máximo." }
+      ]
+    },
+    {
+      act: "NOCHE 3 · ACTO 10",
+      source: "BANDA C — TU PROPIA VOZ (+72H)",
+      text: "La voz al otro lado es nítida: «Ya estamos en el punto de cruce. Si aguantas dos frecuencias más, podemos romper el bucle».",
+      band: 2, targetFreq: 910, drift: 0.78, entityPeriod: 6800, reward: 70,
+      tapeId: "T10", tapeTitle: "CINTA #10 — Conversación Cruzada",
+      tapeBody: "«No tengas miedo de soltar el dial cuando termine. Al amanecer, el ascensor volverá a funcionar».",
+      choices: [
+        { label: "Invertir polaridad para sacar a ambos equipos (-12% Núcleo, +2 Karma)", stability: -12, karma: 2, cr: 30, outcome: "Polaridad invertida. El núcleo ruge." },
+        { label: "Priorizar la supervivencia del Sector 07 (+12% Núcleo, -1 Karma)", stability: 12, karma: -1, cr: 10, outcome: "Sector 07 asegurado." }
+      ]
+    },
+    {
+      act: "NOCHE 3 · ACTO 11",
+      source: "BANDA B — TORMENTA FINAL",
+      text: "Penúltima portadora. La frecuencia barre el espectro a gran velocidad mientras las presencias golpean el mamparo.",
+      band: 1, targetFreq: 1075, drift: 0.85, entityPeriod: 6400, reward: 80,
+      tapeId: "T11", tapeTitle: "CINTA #11 — Minuto 05:56 AM",
+      tapeBody: "«Solo queda una armónica. Mantén el pulso firme y usa el taller antes de abrir el último canal si lo necesitas».",
+      choices: [
+        { label: "Reparación de emergencia antes del cierre (+15% Núcleo)", stability: 15, karma: 0, cr: 0, outcome: "Sistemas parcheados para el acto final." },
+        { label: "Sobrecargar amplificador final (-5% Núcleo, +35 CR)", stability: -5, karma: 1, cr: 35, outcome: "Potencia máxima lista." }
+      ]
+    },
+    {
+      act: "NOCHE 3 · ACTO 12",
+      source: "HORIZONTE CERO — BANDA C",
+      text: "05:59 AM. Última señal de la falla de Oort. Sincroniza la onda final en BANDA C para cerrar las tres noches de guardia.",
+      band: 2, targetFreq: 1005, drift: 0.92, entityPeriod: 6000, reward: 100,
+      tapeId: "T12", tapeTitle: "CINTA #12 — Epílogo: 06:00 AM",
+      tapeBody: "«La luz verde del ascensor se ha encendido. En el visor del CHRONO-07 solo queda una línea recta y silenciosa».",
       choices: []
     }
   ];
 
   /* =========================================================================
-     3. ESTADO DEL JUEGO
+     3. MÓDULOS DE HARDWARE MEJORABLES (TALLER)
      ========================================================================= */
+  const SHOP_ITEMS = [
+    { id: 'phase', name: 'Amplificador de Fase', desc: 'Amplía la zona de sintonía y acelera la decodificación.', baseCost: 40, maxLvl: 5 },
+    { id: 'cooler', name: 'Disipador Criogénico', desc: 'Reduce la subida de ruido y mejora el botón PURGAR.', baseCost: 45, maxLvl: 5 },
+    { id: 'stealth', name: 'Aislamiento Acústico', desc: 'Reduce el daño de presencias y acorta sus visitas.', baseCost: 50, maxLvl: 5 },
+    { id: 'hull', name: 'Blindaje del Núcleo', desc: 'Repara +25% de Núcleo al instante y reduce desgaste.', baseCost: 55, maxLvl: 5 }
+  ];
+
+  /* =========================================================================
+     4. ESTADO PERSISTENTE Y DE SESIÓN
+     ========================================================================= */
+  const savedProfile = safeRead('chrono07_profile_v2', {
+    credits: 0,
+    upgrades: { phase: 0, cooler: 0, stealth: 0, hull: 0 },
+    tapes: [],
+    bestWave: 0,
+    campaignSave: null // { actIndex, stability, karma }
+  });
+
   const state = {
     active: false,
     mode: 'story',
@@ -212,11 +291,13 @@
     stability: 100,
     sync: 0,
     noise: 0,
+    userBand: 0,
+    targetBand: 0,
     userFreq: 1000,
     targetFreq: 890,
     driftDir: 1,
     driftSpeed: 0.12,
-    phase: 'tuning', // 'tuning' | 'choice' | 'ended'
+    phase: 'tuning',
     entityActive: false,
     entityTimer: 0,
     entityPeriod: 12000,
@@ -225,12 +306,15 @@
     gyroOn: false,
     micOn: false,
     micLevel: 0,
-    tapes: JSON.parse(localStorage.getItem('chrono07_tapes') || '[]'),
-    bestWave: parseInt(localStorage.getItem('chrono07_best') || '0', 10)
+    profile: savedProfile
   };
 
+  function persistProfile() {
+    safeWrite('chrono07_profile_v2', state.profile);
+  }
+
   /* =========================================================================
-     4. REFERENCIAS DOM
+     5. REFERENCIAS DOM
      ========================================================================= */
   const dom = {
     canvas: document.getElementById('scopeCanvas'),
@@ -251,40 +335,55 @@
     choiceGroup: document.getElementById('choiceGroup'),
     signalQuality: document.getElementById('signalQuality'),
     freqSlider: document.getElementById('freqSlider'),
+    bandBtns: Array.from(document.querySelectorAll('.band-btn')),
     btnLock: document.getElementById('btnLock'),
     btnSuppress: document.getElementById('btnSuppress'),
     btnPulse: document.getElementById('btnPulse'),
     btnGyro: document.getElementById('btnGyro'),
     btnMic: document.getElementById('btnMic'),
     btnAudio: document.getElementById('btnAudio'),
+    btnShop: document.getElementById('btnShop'),
     btnTapes: document.getElementById('btnTapes'),
     startModal: document.getElementById('startModal'),
+    btnContinueStory: document.getElementById('btnContinueStory'),
+    btnStartStory: document.getElementById('btnStartStory'),
+    btnStartEndless: document.getElementById('btnStartEndless'),
+    bestEndless: document.getElementById('bestEndless'),
+    shopModal: document.getElementById('shopModal'),
+    shopCredits: document.getElementById('shopCredits'),
+    shopList: document.getElementById('shopList'),
+    btnCloseShop: document.getElementById('btnCloseShop'),
     tapesModal: document.getElementById('tapesModal'),
     tapesList: document.getElementById('tapesList'),
-    bestEndless: document.getElementById('bestEndless')
+    btnCloseTapes: document.getElementById('btnCloseTapes')
   };
 
   const ctx = dom.canvas.getContext('2d');
-  dom.bestEndless.textContent = state.bestWave;
+  dom.bestEndless.textContent = state.profile.bestWave;
+
+  // Mostrar botón de continuar si hay partida guardada
+  if (state.profile.campaignSave && state.profile.campaignSave.actIndex > 0) {
+    dom.btnContinueStory.classList.remove('hidden');
+    dom.btnContinueStory.textContent = `CONTINUAR GUARDIA (ACTO ${state.profile.campaignSave.actIndex + 1}/12)`;
+  }
 
   function fitCanvas() {
     const rect = dom.canvas.parentElement.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
-    dom.canvas.width = rect.width * dpr;
-    dom.canvas.height = rect.height * dpr;
+    dom.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    dom.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   window.addEventListener('resize', fitCanvas);
   fitCanvas();
 
   /* =========================================================================
-     5. SENSORES DEL TELÉFONO (GIROSCOPIO Y MICRÓFONO)
+     6. SENSORES DEL MÓVIL
      ========================================================================= */
   async function toggleGyro() {
     sfx.click();
     if (state.gyroOn) {
       state.gyroOn = false;
-      dom.btnGyro.textContent = 'GIRO: OFF';
       dom.btnGyro.classList.remove('active');
       return;
     }
@@ -295,10 +394,9 @@
       }
       window.addEventListener('deviceorientation', onDeviceTilt);
       state.gyroOn = true;
-      dom.btnGyro.textContent = 'GIRO: ON';
       dom.btnGyro.classList.add('active');
     } catch (_) {
-      dom.logText.textContent = "Este navegador no permite acceso al giroscopio. Usa el deslizador táctil.";
+      dom.logText.textContent = "Giroscopio no disponible en este navegador. Usa el dial táctil.";
     }
   }
 
@@ -319,7 +417,6 @@
     if (state.micOn) {
       state.micOn = false;
       if (micStream) micStream.getTracks().forEach(t => t.stop());
-      dom.btnMic.textContent = 'MIC: OFF';
       dom.btnMic.classList.remove('active');
       return;
     }
@@ -332,10 +429,9 @@
       src.connect(analyser);
       micBins = new Uint8Array(analyser.frequencyBinCount);
       state.micOn = true;
-      dom.btnMic.textContent = 'MIC: ON';
       dom.btnMic.classList.add('active');
     } catch (_) {
-      dom.logText.textContent = "Permiso de micrófono denegado. Usa el botón táctil SILENCIAR.";
+      dom.logText.textContent = "Micrófono no disponible. Mantén pulsado el botón SILENCIAR.";
     }
   }
 
@@ -351,36 +447,54 @@
   }
 
   /* =========================================================================
-     6. FLUJO DE JUEGO E HISTORIA
+     7. FLUJO DE CAMPAÑA, GUARDADO Y TALLER
      ========================================================================= */
-  function beginSession(mode) {
-    sfx.unlock();
-    sfx.lockSuccess();
+  function setBand(b) {
+    state.userBand = b;
+    dom.bandBtns.forEach(btn => {
+      btn.classList.toggle('active', parseInt(btn.dataset.band, 10) === b);
+    });
+  }
+
+  function beginSession(mode, resume = false) {
+    // Ocultar modal ANTES de cualquier llamada de audio
+    dom.startModal.classList.add('hidden');
     state.mode = mode;
     state.active = true;
-    state.actIndex = 0;
-    state.wave = 1;
-    state.karma = 0;
-    state.stability = 100;
     state.sync = 0;
     state.noise = 0;
     state.entityActive = false;
     state.entityTimer = 0;
 
-    dom.startModal.classList.add('hidden');
-    dom.logMode.textContent = mode === 'story' ? 'CAMPAÑA' : 'GUARDIA INFINITA';
-
     if (mode === 'story') {
-      setupAct(0);
+      if (resume && state.profile.campaignSave) {
+        state.actIndex = state.profile.campaignSave.actIndex;
+        state.stability = state.profile.campaignSave.stability;
+        state.karma = state.profile.campaignSave.karma;
+      } else {
+        state.actIndex = 0;
+        state.stability = 100;
+        state.karma = 0;
+        state.profile.campaignSave = { actIndex: 0, stability: 100, karma: 0 };
+        persistProfile();
+      }
+      setupAct(state.actIndex);
     } else {
+      state.wave = 1;
+      state.stability = 100;
       setupWave(1);
     }
+
+    fitCanvas();
+    sfx.unlock();
+    sfx.lock();
   }
 
   function setupAct(index) {
     const act = CAMPAIGN[index];
     state.phase = 'tuning';
     state.sync = 0;
+    state.targetBand = act.band;
     state.targetFreq = act.targetFreq;
     state.driftSpeed = act.drift;
     state.entityPeriod = act.entityPeriod;
@@ -393,77 +507,86 @@
     dom.choiceGroup.innerHTML = '';
     dom.stealthBanner.style.display = 'none';
     dom.led.classList.remove('danger');
+
+    state.profile.campaignSave = { actIndex: index, stability: state.stability, karma: state.karma };
+    persistProfile();
   }
 
   function setupWave(waveNum) {
     state.phase = 'tuning';
     state.sync = 0;
+    state.targetBand = Math.floor(Math.random() * 3);
     state.targetFreq = Math.floor(825 + Math.random() * 350);
-    state.driftSpeed = Math.min(1.1, 0.18 + waveNum * 0.08);
-    state.entityPeriod = Math.max(5500, 12000 - waveNum * 500);
+    state.driftSpeed = Math.min(1.15, 0.16 + waveNum * 0.07);
+    state.entityPeriod = Math.max(5200, 12500 - waveNum * 450);
     state.entityTimer = 0;
     state.entityActive = false;
 
-    dom.hudAct.textContent = `GUARDIA INFINITA // OLEADA ${waveNum}`;
-    dom.logSource.textContent = `ANOMALÍA #${200 + waveNum}`;
-    dom.logText.textContent = "Nueva portadora detectada en el espectro. Sigue la guía direccional del visor para fijarla.";
+    dom.hudAct.textContent = `INFINITA · OLEADA ${waveNum}`;
+    dom.logSource.textContent = `ANOMALÍA #${300 + waveNum}`;
+    dom.logText.textContent = `Señal anómala en BANDA ${['A', 'B', 'C'][state.targetBand]}. Encuentra la fase antes de que el ruido sature la sala.`;
     dom.choiceGroup.innerHTML = '';
     dom.stealthBanner.style.display = 'none';
     dom.led.classList.remove('danger');
   }
 
-  function saveTape(id) {
-    if (!state.tapes.includes(id)) {
-      state.tapes.push(id);
-      localStorage.setItem('chrono07_tapes', JSON.stringify(state.tapes));
+  function unlockTape(id) {
+    if (!state.profile.tapes.includes(id)) {
+      state.profile.tapes.push(id);
+      persistProfile();
     }
   }
 
   function onSignalDecoded() {
-    sfx.lockSuccess();
-    if (navigator.vibrate) navigator.vibrate([45, 30, 75]);
+    sfx.lock();
+    vibrate([40, 30, 75]);
     state.entityActive = false;
     dom.stealthBanner.style.display = 'none';
     dom.led.classList.remove('danger');
 
     if (state.mode === 'endless') {
-      if (state.wave > state.bestWave) {
-        state.bestWave = state.wave;
-        localStorage.setItem('chrono07_best', String(state.bestWave));
-        dom.bestEndless.textContent = state.bestWave;
+      state.profile.credits += 15 + state.wave * 3;
+      if (state.wave > state.profile.bestWave) {
+        state.profile.bestWave = state.wave;
+        dom.bestEndless.textContent = state.profile.bestWave;
       }
-      state.stability = Math.min(100, state.stability + 15);
+      persistProfile();
+      state.stability = Math.min(100, state.stability + 12 + state.profile.upgrades.hull * 2);
       state.wave++;
       setupWave(state.wave);
       return;
     }
 
     const act = CAMPAIGN[state.actIndex];
-    saveTape(act.tapeId);
+    state.profile.credits += act.reward;
+    unlockTape(act.tapeId);
+    persistProfile();
 
     if (act.choices.length === 0) {
       state.phase = 'ended';
-      dom.hudAct.textContent = "TRANSMISIÓN FINALIZADA";
-      dom.logSource.textContent = "REGISTRO COMPLETADO";
+      state.profile.campaignSave = null;
+      persistProfile();
+      dom.hudAct.textContent = "GUARDIA COMPLETADA";
+      dom.logSource.textContent = "06:00 AM · EPÍLOGO";
 
-      let endingText = "";
-      if (state.stability >= 70 && state.karma >= 2) {
-        endingText = "FINAL I — PUENTE ESTABLE: Has rescatado a la dotación del futuro sin comprometer el reactor. El continuo vuelve a fluir sin fracturas.";
+      let ending = "";
+      if (state.stability >= 70 && state.karma >= 4) {
+        ending = "FINAL I — RESCATE EN OORT: Ambos equipos salen a la superficie al amanecer. Has dominado las tres noches sin romper el continuo.";
       } else if (state.karma < 0) {
-        endingText = "FINAL II — SELLADO ABSOLUTO: Cerraste la falla a tiempo. El Sector 07 está a salvo, aunque el canal con el mañana quedó mudo para siempre.";
+        ending = "FINAL II — SELLADO HERMÉTICO: La grieta ha desaparecido para siempre. El Sector 07 sobrevive, aunque la Estación 08 queda en silencio eterno.";
       } else {
-        endingText = "FINAL III — GUARDIA COMPLETADA: Sobreviviste hasta el relevo de las 06:00 AM. Todas las grabaciones quedan custodiadas en tu archivo local.";
+        ending = "FINAL III — ÚLTIMO OPERADOR: El relevo llega con la primera luz. Tus 12 cintas guardan la única prueba de lo ocurrido bajo el basalto.";
       }
 
-      dom.logText.textContent = endingText;
-      dom.choiceGroup.innerHTML = `<button class="decision-btn" id="btnRestartWin">> REINICIAR TERMINAL</button>`;
-      document.getElementById('btnRestartWin').onclick = () => location.reload();
+      dom.logText.textContent = ending;
+      dom.choiceGroup.innerHTML = `<button class="decision-btn" id="btnEndMenu">> VOLVER AL MENÚ PRINCIPAL</button>`;
+      document.getElementById('btnEndMenu').onclick = () => location.reload();
       return;
     }
 
     state.phase = 'choice';
-    dom.logSource.textContent = `CINTA ARCHIVADA: ${act.tapeTitle}`;
-    dom.logText.textContent = "Portadora descodificada con éxito. Elige cómo proceder:";
+    dom.logSource.textContent = `CINTA ARCHIVADA (+${act.reward} CR)`;
+    dom.logText.textContent = `Has recuperado «${act.tapeTitle}». Elige protocolo:`;
     dom.choiceGroup.innerHTML = '';
 
     act.choices.forEach(c => {
@@ -474,6 +597,10 @@
         sfx.click();
         state.stability = Math.max(10, Math.min(100, state.stability + c.stability));
         state.karma += c.karma;
+        if (c.cr) {
+          state.profile.credits += c.cr;
+          persistProfile();
+        }
         state.actIndex++;
         setupAct(state.actIndex);
         dom.logText.textContent = `${c.outcome} — ${CAMPAIGN[state.actIndex].text}`;
@@ -486,17 +613,56 @@
     state.phase = 'ended';
     state.entityActive = false;
     sfx.alarm();
-    if (navigator.vibrate) navigator.vibrate([180, 90, 260]);
+    vibrate([180, 90, 260]);
     dom.stealthBanner.style.display = 'none';
-    dom.hudAct.textContent = "FALLO DE CONTENCIÓN";
-    dom.logSource.textContent = "NÚCLEO COLAPSADO";
+    dom.hudAct.textContent = "COLAPSO DEL NÚCLEO";
+    dom.logSource.textContent = "FALLO CRÍTICO";
     dom.logText.textContent = msg;
-    dom.choiceGroup.innerHTML = `<button class="decision-btn" id="btnRestartFail">> REINICIAR SISTEMA</button>`;
-    document.getElementById('btnRestartFail').onclick = () => location.reload();
+    dom.choiceGroup.innerHTML = `<button class="decision-btn" id="btnRetryAct">> REINTENTAR ACTO ACTUAL</button>`;
+    document.getElementById('btnRetryAct').onclick = () => {
+      state.stability = 80;
+      state.noise = 0;
+      if (state.mode === 'story') setupAct(state.actIndex);
+      else setupWave(state.wave);
+    };
+  }
+
+  function renderShop() {
+    dom.shopCredits.textContent = state.profile.credits;
+    dom.shopList.innerHTML = '';
+    SHOP_ITEMS.forEach(item => {
+      const lvl = state.profile.upgrades[item.id] || 0;
+      const cost = item.baseCost + lvl * 35;
+      const maxed = lvl >= item.maxLvl;
+      const card = document.createElement('div');
+      card.className = 'tape-entry';
+      card.innerHTML = `
+        <div class="shop-row">
+          <h4>${item.name} [NV.${lvl}/${item.maxLvl}]</h4>
+          <button class="toggle-chip ${!maxed && state.profile.credits >= cost ? 'active' : ''}" type="button">
+            ${maxed ? 'MÁX' : `${cost} CR`}
+          </button>
+        </div>
+        <p>${item.desc}</p>
+      `;
+      const btn = card.querySelector('button');
+      btn.onclick = () => {
+        if (maxed || state.profile.credits < cost) return;
+        sfx.lock();
+        state.profile.credits -= cost;
+        state.profile.upgrades[item.id] = lvl + 1;
+        if (item.id === 'hull') {
+          state.stability = Math.min(100, state.stability + 25);
+        }
+        persistProfile();
+        renderShop();
+      };
+      dom.shopList.appendChild(card);
+    });
   }
 
   /* =========================================================================
-     7. BUCLE DE SIMULACIÓN Y OSCILOSCOPIO (60 FPS)
+     8. BUCLE DE SIMULACIÓN Y OSCILOSCOPIO (60 FPS)
      ========================================================================= */
   let prevTime = performance.now();
   let phaseShift = 0;
@@ -508,49 +674,55 @@
     sampleMic();
 
     if (state.active && state.phase === 'tuning') {
-      // Movimiento suave de la frecuencia objetivo
-      state.targetFreq += state.driftDir * state.driftSpeed * (dt * 0.045);
+      const up = state.profile.upgrades;
+      const tuneTolerance = 22 + up.phase * 4;
+      const decodeRate = 0.026 + up.phase * 0.005;
+      const noiseRate = Math.max(0.0014, 0.0032 - up.cooler * 0.00035);
+      const entityDmg = Math.max(0.005, 0.012 - up.stealth * 0.0013);
+
+      state.targetFreq += state.driftDir * state.driftSpeed * (dt * 0.042);
       if (state.targetFreq > 1175) { state.targetFreq = 1175; state.driftDir = -1; }
       if (state.targetFreq < 825) { state.targetFreq = 825; state.driftDir = 1; }
 
+      const rightBand = state.userBand === state.targetBand;
       const delta = state.targetFreq - state.userFreq;
       const absDiff = Math.abs(delta);
-      const closeness = Math.max(0, 1 - absDiff / 160);
-      const inTune = absDiff <= 22;
+      const closeness = rightBand ? Math.max(0, 1 - absDiff / 160) : 0;
+      const inTune = rightBand && absDiff <= tuneTolerance;
 
-      sfx.updateSonar(now, closeness, inTune);
+      sfx.sonar(now, closeness, inTune);
 
-      // Guía direccional clara en el visor
-      if (inTune) {
+      if (!rightBand) {
+        dom.hudDirection.textContent = `CAMBIA A BANDA ${['A', 'B', 'C'][state.targetBand]}`;
+        dom.signalQuality.textContent = "OTRA BANDA";
+        dom.signalQuality.classList.remove('locked');
+      } else if (inTune) {
         dom.hudDirection.textContent = "EN FASE — MANTÉN SINTONÍA";
         dom.signalQuality.textContent = "ENLAZADO";
         dom.signalQuality.classList.add('locked');
       } else {
-        dom.hudDirection.textContent = delta > 0 ? "SUBE FRECUENCIA >>>" : "<<< BAJA FRECUENCIA";
+        dom.hudDirection.textContent = delta > 0 ? "SUBE DIAL >>>" : "<<< BAJA DIAL";
         dom.signalQuality.textContent = closeness > 0.55 ? "CERCA" : "RASTREANDO";
         dom.signalQuality.classList.remove('locked');
       }
 
-      // Avance de descodificación rápido y gratificante
       if (inTune && !state.entityActive) {
-        state.sync = Math.min(100, state.sync + dt * 0.026);
+        state.sync = Math.min(100, state.sync + dt * decodeRate);
         state.noise = Math.max(0, state.noise - dt * 0.015);
-        if (state.sync >= 100) {
-          onSignalDecoded();
-        }
+        if (state.sync >= 100) onSignalDecoded();
       } else {
-        state.sync = Math.max(0, state.sync - dt * 0.003);
-        state.noise = Math.min(100, state.noise + dt * 0.0032);
+        state.sync = Math.max(0, state.sync - dt * 0.0025);
+        state.noise = Math.min(100, state.noise + dt * noiseRate);
       }
 
-      // Aparición periódica de presencia acústica
+      // Presencias acústicas
       state.entityTimer += dt;
       if (!state.entityActive && state.entityTimer >= state.entityPeriod) {
         state.entityActive = true;
-        state.entityDuration = 3800;
+        state.entityDuration = Math.max(2200, 3800 - up.stealth * 280);
         state.entityTimer = 0;
         sfx.alarm();
-        if (navigator.vibrate) navigator.vibrate(100);
+        vibrate(100);
         dom.stealthBanner.style.display = 'block';
         dom.led.classList.add('danger');
       }
@@ -559,8 +731,8 @@
         state.entityDuration -= dt;
         const detected = state.micOn ? (state.micLevel > 28) : !state.holdingMute;
         if (detected) {
-          state.stability = Math.max(0, state.stability - dt * 0.012);
-          state.noise = Math.min(100, state.noise + dt * 0.016);
+          state.stability = Math.max(0, state.stability - dt * entityDmg);
+          state.noise = Math.min(100, state.noise + dt * 0.015);
         } else {
           state.stability = Math.min(100, state.stability + dt * 0.004);
         }
@@ -573,11 +745,11 @@
       }
 
       if (state.noise >= 96) {
-        state.stability = Math.max(0, state.stability - dt * 0.014);
+        state.stability = Math.max(0, state.stability - dt * 0.012);
       }
 
       if (state.stability <= 0) {
-        onCoreCollapse("La saturación armónica destruyó los condensadores del Sector 07.");
+        onCoreCollapse("Los condensadores colapsaron por sobrecarga. Puedes reintentar este acto conservando tus mejoras.");
       }
     }
 
@@ -594,17 +766,18 @@
     dom.barSync.style.width = `${state.sync}%`;
     dom.valNoise.textContent = `${Math.floor(state.noise)}%`;
     dom.barNoise.style.width = `${state.noise}%`;
+    dom.logMode.textContent = `${state.profile.credits} CR`;
   }
 
   function drawScope(dt) {
     const w = dom.canvas.clientWidth;
     const h = dom.canvas.clientHeight;
+    if (w <= 0 || h <= 0) return;
     const midY = h / 2;
 
     ctx.fillStyle = '#06100c';
     ctx.fillRect(0, 0, w, h);
 
-    // Retícula CRT
     ctx.strokeStyle = 'rgba(16, 185, 129, 0.09)';
     ctx.lineWidth = 1;
     for (let x = 0; x < w; x += 26) {
@@ -615,15 +788,16 @@
     }
 
     phaseShift += dt * 0.0065;
+    const rightBand = state.userBand === state.targetBand;
     const diff = Math.abs(state.userFreq - state.targetFreq);
-    const inTune = diff <= 22;
+    const inTune = rightBand && diff <= (22 + state.profile.upgrades.phase * 4);
 
-    // Onda Objetivo (Verde o Roja si hay entidad)
+    // Onda Objetivo (solo visible claramente en su banda; ruido plano en otras bandas)
     ctx.beginPath();
-    ctx.strokeStyle = state.entityActive ? '#ef4444' : '#10b981';
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = state.entityActive ? '#ef4444' : (rightBand ? '#10b981' : 'rgba(16, 185, 129, 0.25)');
+    ctx.lineWidth = rightBand ? 2.6 : 1.4;
     const kTarget = (state.targetFreq - 740) * 0.00017;
-    const amp = h * 0.28;
+    const amp = rightBand ? h * 0.28 : h * 0.05;
 
     for (let x = 0; x < w; x += 3) {
       const jitter = (state.noise / 100) * (Math.random() - 0.5) * 14;
@@ -632,32 +806,40 @@
     }
     ctx.stroke();
 
-    // Onda del Operador (Ámbar o Verde brillante al encajar)
+    // Onda del Operador
     ctx.beginPath();
-    ctx.strokeStyle = inTune ? '#6ee7b7' : '#f59e0b';
+    ctx.strokeStyle = inTune ? '#6ee7b7' : '#f97316';
     ctx.lineWidth = 2.2;
     const kUser = (state.userFreq - 740) * 0.00017;
     for (let x = 0; x < w; x += 3) {
-      const y = midY + Math.sin(x * kUser + phaseShift) * amp;
+      const y = midY + Math.sin(x * kUser + phaseShift) * (h * 0.28);
       if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.stroke();
   }
 
   /* =========================================================================
-     8. EVENTOS DE INTERFAZ
+     9. EVENTOS DE BOTONES Y MODALES
      ========================================================================= */
+  dom.bandBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.click();
+      setBand(parseInt(btn.dataset.band, 10));
+    });
+  });
+
   dom.freqSlider.addEventListener('input', (e) => {
     state.userFreq = parseInt(e.target.value, 10);
   });
 
   dom.btnLock.addEventListener('click', () => {
     if (state.phase !== 'tuning') return;
-    const diff = Math.abs(state.userFreq - state.targetFreq);
-    if (diff <= 24) {
-      state.sync = Math.min(100, state.sync + 35);
-      sfx.lockSuccess();
-      if (navigator.vibrate) navigator.vibrate(35);
+    const rightBand = state.userBand === state.targetBand;
+    const tol = 24 + state.profile.upgrades.phase * 4;
+    if (rightBand && Math.abs(state.userFreq - state.targetFreq) <= tol) {
+      state.sync = Math.min(100, state.sync + 34);
+      sfx.lock();
+      vibrate(35);
       if (state.sync >= 100) onSignalDecoded();
     } else {
       state.noise = Math.min(100, state.noise + 10);
@@ -676,15 +858,16 @@
   };
 
   dom.btnSuppress.addEventListener('mousedown', holdStart);
-  dom.btnSuppress.addEventListener('touchstart', holdStart);
+  dom.btnSuppress.addEventListener('touchstart', holdStart, { passive: false });
   window.addEventListener('mouseup', holdEnd);
   window.addEventListener('touchend', holdEnd);
 
   dom.btnPulse.addEventListener('click', () => {
     if (state.phase !== 'tuning') return;
     sfx.purge();
-    if (navigator.vibrate) navigator.vibrate(45);
-    state.noise = Math.max(0, state.noise - 45);
+    vibrate(45);
+    const power = 45 + state.profile.upgrades.cooler * 8;
+    state.noise = Math.max(0, state.noise - power);
     state.stability = Math.max(5, state.stability - 2);
   });
 
@@ -694,14 +877,23 @@
   dom.btnAudio.addEventListener('click', () => {
     sfx.enabled = !sfx.enabled;
     dom.btnAudio.classList.toggle('active', sfx.enabled);
-    dom.btnAudio.textContent = sfx.enabled ? 'AUDIO' : 'MUDO';
+  });
+
+  dom.btnShop.addEventListener('click', () => {
+    sfx.click();
+    renderShop();
+    dom.shopModal.classList.remove('hidden');
+  });
+  dom.btnCloseShop.addEventListener('click', () => {
+    sfx.click();
+    dom.shopModal.classList.add('hidden');
   });
 
   dom.btnTapes.addEventListener('click', () => {
     sfx.click();
     dom.tapesList.innerHTML = '';
     CAMPAIGN.forEach(act => {
-      const unlocked = state.tapes.includes(act.tapeId);
+      const unlocked = state.profile.tapes.includes(act.tapeId);
       const card = document.createElement('div');
       card.className = 'tape-entry';
       card.innerHTML = `
@@ -712,14 +904,14 @@
     });
     dom.tapesModal.classList.remove('hidden');
   });
-
   dom.btnCloseTapes.addEventListener('click', () => {
     sfx.click();
     dom.tapesModal.classList.add('hidden');
   });
 
-  document.getElementById('btnStartStory').addEventListener('click', () => beginSession('story'));
-  document.getElementById('btnStartEndless').addEventListener('click', () => beginSession('endless'));
+  dom.btnContinueStory.addEventListener('click', () => beginSession('story', true));
+  dom.btnStartStory.addEventListener('click', () => beginSession('story', false));
+  dom.btnStartEndless.addEventListener('click', () => beginSession('endless', false));
 
   requestAnimationFrame(loop);
-})();
+});
