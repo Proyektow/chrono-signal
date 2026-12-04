@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0d1115" />
+  <rect x="28" y="28" width="456" height="456" rx="88" fill="#131920" stroke="#25303b" stroke-width="8" />
+  
+  
+  <rect x="76" y="108" width="360" height="232" rx="28" fill="#07100c" stroke="#22302a" stroke-width="6" />
+  
+  
+  <line x1="76" y1="224" x2="436" y2="224" stroke="#163529" stroke-width="3" />
+  <line x1="256" y1="108" x2="256" y2="340" stroke="#163529" stroke-width="3" />
+  
+  
+  <polyline points="96,224 148,224 176,154 218,294 256,174 294,268 332,224 416,224" fill="none" stroke="#10b981" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+  
+  
+  <circle cx="256" cy="174" r="14" fill="#f97316" />
+  
+  
+  <rect x="76" y="376" width="164" height="44" rx="12" fill="#1b242d" stroke="#2d3b48" stroke-width="4" />
+  <rect x="264" y="376" width="76" height="44" rx="12" fill="#1b242d" stroke="#2d3b48" stroke-width="4" />
+  <rect x="360" y="376" width="76" height="44" rx="12" fill="#f97316" />
+  
+  
+  <circle cx="404" cy="70" r="10" fill="#10b981" />
+  <rect x="76" y="64" width="96" height="12" rx="6" fill="#25303b" />
+</svg>
