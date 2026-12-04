@@ -7,15 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>CHRONO-07 // Transceptor de Anomalías</title>
-  <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="apple-touch-icon" href="./icon.svg">
-  <link rel="manifest" href="./manifest.json">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=3">
+  <link rel="apple-touch-icon" href="./icon.svg?v=3">
+  <link rel="manifest" href="./manifest.json?v=3">
+  <link rel="stylesheet" href="./style.css?v=3">
 </head>
 <body>
 
   <div class="device-frame">
-    <!-- Cabecera -->
     <header class="top-bar">
       <div class="brand">
         <span class="status-led" id="statusLed"></span>
@@ -33,7 +32,6 @@
       </div>
     </header>
 
-    <!-- Telemetría -->
     <section class="telemetry-grid">
       <div class="metric-box">
         <div class="metric-head"><span>NÚCLEO</span><strong id="valStability">100%</strong></div>
@@ -49,7 +47,6 @@
       </div>
     </section>
 
-    <!-- Visor Osciloscopio -->
     <main class="crt-viewport">
       <canvas id="scopeCanvas"></canvas>
       <div class="crt-grid-overlay"></div>
@@ -62,7 +59,6 @@
       </div>
     </main>
 
-    <!-- Consola Narrativa -->
     <section class="terminal-panel">
       <div class="terminal-meta">
         <span id="logSource">SISTEMA EN ESPERA</span>
@@ -74,7 +70,6 @@
       <div class="decision-stack" id="choiceGroup"></div>
     </section>
 
-    <!-- Panel de Controles -->
     <footer class="control-deck">
       <div class="band-row" id="bandGroup">
         <button class="band-btn active" data-band="0" type="button">BANDA A</button>
@@ -138,6 +133,21 @@
     </div>
   </div>
 
-  <script src="./game.js"></script>
+  <!-- Limpieza automática de cachés viejas de Service Worker -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function(regs) {
+        for (let r of regs) r.unregister();
+      }).catch(function() {});
+    }
+    if ('caches' in window) {
+      caches.keys().then(function(keys) {
+        for (let k of keys) {
+          if (k !== 'chrono-07-v3') caches.delete(k);
+        }
+      }).catch(function() {});
+    }
+  </script>
+  <script src="./game.js?v=3"></script>
 </body>
 </html>
